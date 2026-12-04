@@ -1,0 +1,137 @@
+<template>
+  <ContentWrap>
+    <h2>合同审核</h2>
+    <el-form label-position="top" @submit.prevent="start">
+      <el-form-item label="合同编号"
+        ><el-input v-model="subject" maxlength="64" placeholder="输入合同编号"
+      /></el-form-item>
+      <el-button native-type="submit" type="primary" :loading="busy" :disabled="!subject.trim()"
+        >查询合同与制度</el-button
+      >
+    </el-form>
+    <el-form-item label="我的审核记录">
+      <el-select :model-value="work?.id" placeholder="选择历史记录" @change="select">
+        <el-option v-for="id in history" :key="id" :value="id" :label="id" />
+      </el-select>
+    </el-form-item>
+    <section v-if="work" aria-live="polite">
+      <h3>{{ work.subject }} · {{ states[work.state] }}</h3>
+      <p>应用版本 {{ work.release.version }}</p>
+      <el-button v-if="work.state === 'running'" @click="select(work.id)">重新读取进度</el-button>
+      <template v-if="facts">
+        <h4>合同登记簿</h4><p>{{ facts.contract['当前状态'] }} · {{ facts.contract['流转号'] }}</p>
+        <h4>制度依据</h4><p class="policy">{{ facts.policy }}</p
+        ><small>文件编号 {{ facts.source }}</small>
+      </template>
+      <p v-if="work.state === 'failed'">{{ work.evidence }}</p>
+      <el-button
+        v-if="work.state === 'waiting'"
+        v-hasPermi="['ai-platform:review:confirm']"
+        type="primary"
+        :loading="busy"
+        @click="confirm"
+        >确认并创建复核工单</el-button
+      >
+      <p v-if="work.receipt">复核工单 {{ work.receipt }}</p>
+    </section>
+  </ContentWrap>
+</template>
+<script setup lang="ts">
+import * as api from '@/api/ai-platform/review'
+import { getTenantId } from '@/utils/auth'
+import { useUserStore } from '@/store/modules/user'
+defineOptions({ name: 'ContractReview' })
+const states = { running: '查询中', waiting: '待人工确认', done: '已建工单', failed: '查询未完成' }
+const subject = ref('')
+const history = ref<string[]>([])
+const work = ref<api.Review>()
+const busy = ref(false)
+const message = useMessage()
+const facts = computed(() =>
+  work.value?.evidence && ['waiting', 'done'].includes(work.value.state)
+    ? JSON.parse(work.value.evidence)
+    : null
+)
+let timer: ReturnType<typeof setTimeout> | undefined
+let revision = 0
+const storageKey = 'contract-review:intent:' + getTenantId() + ':' + useUserStore().getUser.id
+function detach() {
+  clearTimeout(timer)
+  return ++revision
+}
+function display(value: api.Review, n: number) {
+  if (n !== revision) return
+  work.value = value
+  if (value.state === 'running')
+    timer = setTimeout(async () => {
+      try {
+        display(await api.refresh(value.id), n)
+      } catch {
+        if (n === revision) message.warning('进度读取中断，可重新读取')
+      }
+    }, 2000)
+}
+async function select(id: string) {
+  const n = detach()
+  work.value = undefined
+  display(await api.read(id), n)
+}
+async function start() {
+  if (busy.value) return
+  busy.value = true
+  const n = detach()
+  const value = subject.value.trim()
+  let pending: { subject: string; key: string } | undefined
+  try {
+    pending = JSON.parse(sessionStorage.getItem(storageKey) || 'null')
+  } catch {
+    /* An incomplete local record can be replaced. */
+  }
+  if (pending?.subject !== value) pending = { subject: value, key: crypto.randomUUID() }
+  sessionStorage.setItem(storageKey, JSON.stringify(pending))
+  try {
+    const result = await api.begin(value, pending.key)
+    sessionStorage.removeItem(storageKey)
+    display(result, n)
+    history.value = await api.recent()
+  } finally {
+    busy.value = false
+  }
+}
+async function confirm() {
+  if (!work.value || busy.value) return
+  const id = work.value.id
+  const n = revision
+  busy.value = true
+  try {
+    await api.approve(id)
+    if (n === revision && work.value?.id === id) {
+      display(await api.read(id), n)
+    }
+  } finally {
+    busy.value = false
+  }
+}
+onMounted(async () => {
+  history.value = await api.recent()
+  if (history.value.length && !work.value && !busy.value) await select(history.value[0])
+})
+onBeforeUnmount(detach)
+</script>
+<style scoped>
+section {
+  margin-top: 24px;
+}
+.el-form,
+.el-form-item {
+  max-width: 640px;
+  margin-bottom: 18px;
+}
+.policy {
+  white-space: pre-wrap;
+}
+small {
+  display: block;
+  margin-bottom: 18px;
+}
+</style>

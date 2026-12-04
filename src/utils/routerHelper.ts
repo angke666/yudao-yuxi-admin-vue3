@@ -146,6 +146,10 @@ export const generateRoute = (routes: AppCustomRouteRecordRaw[]): AppRouteRecord
         route.children.length > 0 &&
         (route.alwaysShow !== undefined ? route.alwaysShow : true)
     } as any
+    if (route.component === 'ai-platform/creation/index') {
+      // Selecting a saved work changes the query without replacing its active stream.
+      meta.viewKey = 'YuxiCreationWorkshop'
+    }
     // 后端 MenuDO.component 或 path 可通过 ?/# 携带菜单参数，对齐 vben 的 meta.query/hash/params 行为。
     const routeQuery = {
       ...((route.meta?.query as Record<string, any> | undefined) || {}),

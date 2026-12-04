@@ -31,6 +31,11 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
     .filter(Boolean)
   return {
     base: env.VITE_BASE_PATH,
+    preview: {
+      proxy: env.VITE_PREVIEW_API_TARGET
+        ? { '/admin-api': { target: env.VITE_PREVIEW_API_TARGET, changeOrigin: true } }
+        : undefined
+    },
     // 服务端渲染
     server: {
       port: env.VITE_PORT, // 端口号

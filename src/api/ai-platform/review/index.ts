@@ -1,0 +1,17 @@
+import request from '@/config/axios'
+
+export interface Review {
+  id: string
+  state: 'running' | 'waiting' | 'done' | 'failed'
+  subject: string
+  receipt: string | null
+  evidence: string | null
+  release: { version: string }
+}
+const root = '/ai-platform/reviews'
+export const recent = () => request.get<string[]>({ url: root })
+export const read = (id: string) => request.get<Review>({ url: root + '/' + id })
+export const begin = (subject: string, key: string) =>
+  request.post<Review>({ url: root, data: { subject }, headers: { 'Idempotency-Key': key } })
+export const refresh = (id: string) => request.post<Review>({ url: root + '/' + id + '/refresh' })
+export const approve = (id: string) => request.post<string>({ url: root + '/' + id + '/confirm' })

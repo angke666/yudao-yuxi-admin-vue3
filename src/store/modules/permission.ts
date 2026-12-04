@@ -44,6 +44,11 @@ export const usePermissionStore = defineStore('permission', {
       if (roleRouters) {
         res = roleRouters as AppCustomRouteRecordRaw[]
       }
+      if (import.meta.env.VITE_LEGACY_AI_ROUTES !== 'true') {
+        // Single-engine deployments expose migrated AI pages through the tenant’s workshop menu.
+        const legacyRoots = new Set(['ai', 'ai1', 'ragflow'])
+        res = res.filter((menu) => !legacyRoots.has((menu.path || '').replace(/^\/+|\/+$/g, '')))
+      }
       const routerMap: AppRouteRecordRaw[] = generateRoute(res)
       // 动态路由，404一定要放到最后面
       // preschooler：vue-router@4以后已支持静态404路由，此处可不再追加
