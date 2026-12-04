@@ -1,5 +1,7 @@
 # yudao-yuxi-admin-vue3
 
+员工后台与手机 H5 共用源组件和业务接口，手机入口为 `/m/agent`。 [集成与部署](https://github.com/angke666/yudao-yuxi-cloud/tree/workspace) · [客服与移动端接入](https://github.com/angke666/yudao-yuxi-cloud/blob/workspace/ai-business/enterprise-assistants/README.md)
+
 基于芋道 Vue 3 的员工门户，使用同一套 SaaS 身份访问 Java 接入服务。
 
 **严肃声明：现在、未来都不会有商业版本，所有代码全部开源!！**

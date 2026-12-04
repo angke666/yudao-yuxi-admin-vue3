@@ -35,6 +35,12 @@ import { Layout } from '@/utils/routerHelper'
  **/
 const remainingRouter: AppRouteRecordRaw[] = [
   {
+    path: '/m/agent',
+    name: 'MobileEnterpriseAssistant',
+    component: () => import('@/views/ai-platform/assistant/index.vue'),
+    meta: { title: '企业助手', hidden: true, canTo: true, noCache: true }
+  },
+  {
     path: '/redirect',
     component: Layout,
     name: 'RedirectRoot',
