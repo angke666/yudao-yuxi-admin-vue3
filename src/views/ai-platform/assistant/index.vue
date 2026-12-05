@@ -6,7 +6,9 @@
     <div class="selectors">
       <label
         >助手<select :value="code" :disabled="sending" @change="chooseAssistant">
-          <option v-for="item in codes" :key="item" :value="item">{{ names[item] || item }}</option>
+          <option v-for="item in catalog" :key="item.code" :value="item.code">{{
+            item.name
+          }}</option>
         </select></label
       >
       <label
@@ -24,6 +26,7 @@
         </select></label
       >
     </div>
+    <p v-if="selectedEntry?.description">{{ selectedEntry.description }}</p>
     <div v-if="note" role="status" class="note"
       >{{ note }} <button v-if="sid" @click="openChat(sid)">重新读取</button></div
     >
@@ -81,7 +84,7 @@ import * as api from '@/api/ai-platform/assistant'
 import { getTenantId } from '@/utils/auth'
 import { useUserStore } from '@/store/modules/user'
 defineOptions({ name: 'EnterpriseAssistant' })
-const codes = ref<string[]>([]),
+const catalog = ref<api.CatalogEntry[]>([]),
   code = ref(''),
   sid = ref(''),
   draft = ref('')
@@ -97,7 +100,7 @@ async function loadModels() {
   const options = await api.models(chosen)
   if (!closed && code.value === chosen) allowedModels.value = options
 }
-const names: Record<string, string> = { support: '企业客服', helpdesk: '内部服务台' }
+const selectedEntry = computed(() => catalog.value.find((entry) => entry.code === code.value))
 const sending = ref(false)
 let sequence = 0,
   closed = false
@@ -198,9 +201,10 @@ async function submit() {
 }
 onMounted(async () => {
   try {
-    codes.value = await api.catalog()
+    catalog.value = await api.entries()
     if (closed) return
-    code.value = codes.value.includes('support') ? 'support' : codes.value[0] || ''
+    code.value =
+      catalog.value.find((entry) => entry.code === 'support')?.code || catalog.value[0]?.code || ''
     if (code.value) await Promise.all([loadList(), loadModels()])
     else note.value = '当前租户尚未开通助手'
   } catch {

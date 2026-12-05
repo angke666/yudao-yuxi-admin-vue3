@@ -11,9 +11,10 @@ import { useUserStore } from '@/store/user'
 definePage({ style: { navigationBarTitleText: '企业助手' } })
 type Session = { id: string; title: string; status: string }
 const base = '/ai-platform/assistants'
-const labels: Record<string, string> = { support: '企业客服', helpdesk: '内部服务台' }
-const codes = ref<string[]>([]),
-  code = ref(''),
+type CatalogEntry = { code: string; name: string; description: string }
+const catalog = ref<CatalogEntry[]>([])
+const codes = computed(() => catalog.value.map((entry) => entry.code))
+const code = ref(''),
   sessions = ref<Session[]>([]),
   sid = ref('')
 const live = useConversation()
@@ -38,7 +39,8 @@ async function loadModels(n: number) {
     if (!options.includes(model.value)) model.value = ''
   }
 }
-const codeLabels = computed(() => codes.value.map((v) => labels[v] || v))
+const selectedEntry = computed(() => catalog.value.find((entry) => entry.code === code.value))
+const codeLabels = computed(() => catalog.value.map((entry) => entry.name))
 let epoch = 0,
   active = false,
   identity = ''
@@ -133,7 +135,7 @@ async function start() {
   const scope = currentScope()
   if (identity !== scope) {
     fresh()
-    codes.value = []
+    catalog.value = []
     code.value = ''
     sessions.value = []
     models.value = []
@@ -154,16 +156,17 @@ async function start() {
   }
   if (!hasAccessByCodes(['ai-platform:assistant:use'])) {
     fresh()
-    codes.value = []
+    catalog.value = []
     code.value = ''
     sessions.value = []
     note.value = '当前员工未开通企业助手'
     return
   }
   try {
-    const allowed = await http.get<string[]>(base + '/catalog')
+    const entries = await http.get<CatalogEntry[]>(base + '/catalog/entries')
     if (!active || n !== epoch) return
-    codes.value = allowed
+    catalog.value = entries
+    const allowed = codes.value
     if (!allowed.includes(code.value) || (!manualAssistant && !sid.value)) {
       live.clear()
       sid.value = ''
@@ -288,7 +291,7 @@ onUnload(() => {
               :disabled="sending"
               :range="codeLabels"
               @change="selectCode(Number($event.detail.value))"
-              ><view class="control">{{ labels[code] || code || '选择助手' }} ▾</view></picker
+              ><view class="control">{{ selectedEntry?.name || '选择助手' }} ▾</view></picker
             ><button size="mini" :disabled="sending" @click="fresh">新对话</button></view
           >
           <picker
