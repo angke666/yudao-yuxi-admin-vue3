@@ -87,6 +87,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let revision = 0
 const storageKey = 'contract-review:intent:' + getTenantId() + ':' + useUserStore().getUser.id
 function detach() {
+  work.value = undefined
   clearTimeout(timer)
   usageRows.value = undefined
   loadingUsage.value = false
@@ -106,7 +107,6 @@ function display(value: api.Review, n: number) {
 }
 async function select(id: string) {
   const n = detach()
-  work.value = undefined
   display(await api.read(id), n)
 }
 async function start() {
