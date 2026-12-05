@@ -1,24 +1,25 @@
 <script lang="ts" setup>
 import { onHide, onShow, onUnload } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
+import { useConversation, reviewBody, toolState } from '@/http/conversation'
+import { observe, createSseController } from '@/http/assistant-stream'
 import { http } from '@/http/http'
 import { useAccess } from '@/hooks/useAccess'
 import { useUserStore } from '@/store/user'
 
 definePage({ style: { navigationBarTitleText: '企业助手' } })
 type Session = { id: string; title: string; status: string }
-type Message = { id: string; role: 'user' | 'assistant'; text: string }
 const base = '/ai-platform/assistants'
 const labels: Record<string, string> = { support: '企业客服', helpdesk: '内部服务台' }
 const codes = ref<string[]>([]),
   code = ref(''),
   sessions = ref<Session[]>([]),
   sid = ref('')
-const messages = ref<Message[]>([]),
-  draft = ref(''),
-  note = ref(''),
-  sending = ref(false),
-  waiting = ref(false)
+const live = useConversation()
+const { messages, tools, approval, choices, waiting, note, hasEarlier } = live
+const draft = ref(''),
+  sending = ref(false)
+const canReview = computed(() => approval.value && reviewBody(approval.value, choices.value))
 const user = useUserStore()
 const { hasAccessByCodes } = useAccess()
 const models = ref<string[]>([]),
@@ -33,20 +34,19 @@ async function loadModels(n: number) {
   }
 }
 const codeLabels = computed(() => codes.value.map((v) => labels[v] || v))
-let timer: ReturnType<typeof setTimeout> | undefined
 let epoch = 0,
   active = false,
   identity = ''
 const sessionPath = () => base + '/' + encodeURIComponent(code.value) + '/sessions'
 function stop() {
-  clearTimeout(timer)
+  live.stop()
   epoch++
   waiting.value = false
 }
 function fresh() {
   stop()
   sid.value = ''
-  messages.value = []
+  live.clear()
   draft.value = ''
   note.value = ''
 }
@@ -64,47 +64,35 @@ async function fetchList(n: number) {
   const list = await http.get<Session[]>(sessionPath())
   if (active && n === epoch) sessions.value = list
 }
-async function showSession(id: string, previous = '') {
+function showSession(id: string) {
   stop()
+  live.clear()
   sid.value = id
-  const n = epoch,
-    deadline = Date.now() + 150000
-  const read = async () => {
-    try {
-      const h = await http.get<{ messages: Message[]; status: string; hasEarlier: boolean }>(
-        sessionPath() + '/' + id
-      )
-      if (!active || n !== epoch || currentScope() !== identity) return
-      messages.value = h.messages
-      const last = h.messages[h.messages.length - 1]
-      waiting.value =
-        !['failed', 'cancelled', 'requires_action'].includes(h.status) &&
-        (['in_progress', 'queued'].includes(h.status) ||
-          !last ||
-          last.role === 'user' ||
-          (!!previous && last.id === previous))
-      note.value = waiting.value
-        ? '正在等待助手回复…'
-        : (
-            {
-              failed: '本轮失败',
-              cancelled: '已停止',
-              requires_action: '请在工作台处理待确认事项'
-            } as Record<string, string>
-          )[h.status] || (h.hasEarlier ? '仅显示最近的消息' : '')
-      if (waiting.value && Date.now() < deadline) timer = setTimeout(read, 1500)
-      else if (waiting.value) {
-        waiting.value = false
-        note.value = '回复尚未完成，可重新读取'
-      }
-    } catch {
-      if (active && n === epoch) {
-        waiting.value = false
-        note.value = '读取失败，可重新读取'
-      }
-    }
+  waiting.value = true
+  const path = sessionPath() + '/' + id
+  const ctrl = createSseController()
+  live.follow(
+    (cursor, receive) => observe(path + '/events', cursor, ctrl, receive),
+    () => ctrl.abort(),
+    () => active && currentScope() === identity
+  )
+}
+async function review() {
+  if (!approval.value || sending.value) return
+  const body = reviewBody(approval.value, choices.value)
+  if (!body) return
+  sending.value = true
+  const n = epoch
+  try {
+    await http.post(sessionPath() + '/' + sid.value + '/approval', body, undefined, {
+      'Idempotency-Key': newIntent()
+    })
+  } catch {
+    if (active && n === epoch) note.value = '正在核对最新审批状态'
+  } finally {
+    if (active && n === epoch) showSession(sid.value)
+    sending.value = false
   }
-  await read()
 }
 async function selectCode(i: number) {
   fresh()
@@ -166,7 +154,6 @@ async function send() {
     return
   const n = epoch
   const key = 'yuxi:intent:' + identity + ':' + code.value + ':' + sid.value
-  const previous = messages.value.filter((m) => m.role === 'assistant').slice(-1)[0]?.id || ''
   sending.value = true
   try {
     let intent = uni.getStorageSync(key)
@@ -195,7 +182,7 @@ async function send() {
     if (!active || n !== epoch) return
     draft.value = ''
     await fetchList(n)
-    if (active && n === epoch) await showSession(id, previous)
+    if (active && n === epoch) showSession(id)
   } catch {
     if (active && n === epoch) note.value = '提交未获确认，可重试原问题'
   } finally {
@@ -241,8 +228,32 @@ onUnload(() => {
       ><text class="author">{{ m.role === 'user' ? '我' : '助手' }}</text
       ><text selectable>{{ m.text }}</text></view
     >
+    <view v-for="tool in tools" :key="tool.id" class="message tool-card">
+      <text class="author">{{ tool.name || '工具' }} · {{ toolState(tool.status) }}</text>
+      <view v-for="(v, k) in tool.result" :key="k">{{ k }} · {{ v }}</view>
+    </view>
+    <view v-if="approval" class="message">
+      <text class="author">工具审批</text>
+      <view v-for="call in approval.calls" :key="call.id">
+        <text>{{ call.name }}</text>
+        <view v-for="(v, k) in call.fields" :key="k">{{ k }} · {{ v }}</view>
+        <button
+          v-for="v in call.choices"
+          :key="v"
+          size="mini"
+          :type="choices[call.id] === v ? 'primary' : 'default'"
+          @click="choices[call.id] = v"
+          >{{ v === 'approve' ? '同意' : '拒绝' }}</button
+        >
+      </view>
+      <button size="mini" :disabled="sending || !canReview" @click="review">提交决定</button>
+    </view>
+    <view v-if="hasEarlier" class="status">当前显示最近的对话内容</view>
+    <view v-if="waiting && !approval && !note" class="status">助手正在处理…</view>
     <view v-if="note" class="status">{{ note }}</view
-    ><button v-if="sid && !waiting" size="mini" @click="showSession(sid)">重新读取</button>
+    ><button v-if="sid && (!waiting || note)" size="mini" @click="showSession(sid)"
+      >重新读取</button
+    >
     <textarea v-model="draft" :maxlength="8000" placeholder="输入问题" class="input" />
     <button
       type="primary"

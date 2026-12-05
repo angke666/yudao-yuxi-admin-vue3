@@ -30,11 +30,31 @@
     <section aria-label="对话记录" aria-live="polite">
       <p v-if="!messages.length && !note">输入问题开始对话。</p>
       <p v-if="hasEarlier">当前显示最近的对话内容。</p>
-      <article v-for="(m, i) in messages" :key="i" :class="m.role"
+      <article v-for="m in messages" :key="m.id" :class="m.role"
         ><b>{{ m.role === 'user' ? '我' : '助手' }}</b
         ><p>{{ m.text }}</p></article
       >
-      <p v-if="waiting">助手正在处理…</p>
+      <article v-for="tool in tools" :key="tool.id" class="tool-card">
+        <b>{{ tool.name || '工具' }} · {{ toolState(tool.status) }}</b>
+        <p v-for="(v, k) in tool.result" :key="k">{{ k }} · {{ v }}</p>
+      </article>
+      <fieldset v-if="approval">
+        <legend>工具审批</legend>
+        <div v-for="call in approval.calls" :key="call.id">
+          <b>{{ call.name }}</b>
+          <p v-for="(v, k) in call.fields" :key="k">{{ k }} · {{ v }}</p>
+          <select v-model="choices[call.id]" :aria-label="call.name + '审批决定'">
+            <option :value="undefined" disabled>请选择</option>
+            <option v-for="v in call.choices" :key="v" :value="v">{{
+              v === 'approve' ? '同意' : '拒绝'
+            }}</option>
+          </select>
+        </div>
+        <el-button :disabled="sending || !reviewBody(approval, choices)" @click="review"
+          >提交决定</el-button
+        >
+      </fieldset>
+      <p v-if="waiting && !approval">助手正在处理…</p>
     </section>
     <form @submit.prevent="submit"
       ><label for="agent-question">问题</label
@@ -56,6 +76,7 @@
   </main>
 </template>
 <script setup lang="ts">
+import { useConversation, reviewBody, toolState } from '@/api/ai-platform/assistant/conversation'
 import * as api from '@/api/ai-platform/assistant'
 import { getTenantId } from '@/utils/auth'
 import { useUserStore } from '@/store/modules/user'
@@ -63,10 +84,10 @@ defineOptions({ name: 'EnterpriseAssistant' })
 const codes = ref<string[]>([]),
   code = ref(''),
   sid = ref(''),
-  draft = ref(''),
-  note = ref('')
-const sessions = ref<api.ChatSession[]>([]),
-  messages = ref<api.ChatMessage[]>([])
+  draft = ref('')
+const sessions = ref<api.ChatSession[]>([])
+const live = useConversation()
+const { messages, tools, approval, choices, waiting, hasEarlier, note } = live
 const model = ref(''),
   allowedModels = ref<string[]>([])
 async function loadModels() {
@@ -77,19 +98,12 @@ async function loadModels() {
   if (!closed && code.value === chosen) allowedModels.value = options
 }
 const names: Record<string, string> = { support: '企业客服', helpdesk: '内部服务台' }
-const waiting = ref(false),
-  sending = ref(false),
-  hasEarlier = ref(false)
+const sending = ref(false)
 let sequence = 0,
-  timer: ReturnType<typeof setTimeout> | undefined,
   closed = false
 function reset() {
   ++sequence
-  clearTimeout(timer)
-  waiting.value = false
-  note.value = ''
-  hasEarlier.value = false
-  messages.value = []
+  live.clear()
   sid.value = ''
 }
 function newChat() {
@@ -111,50 +125,43 @@ function chooseSession(e: Event) {
   draft.value = ''
   void openChat((e.target as HTMLSelectElement).value)
 }
-async function openChat(id: string, priorAnswer = '') {
+function openChat(id: string) {
   reset()
   if (!id) return
   sid.value = id
-  const n = sequence,
-    selected = code.value,
-    deadline = Date.now() + 150000
-  const read = async () => {
-    try {
-      const data = await api.history(selected, id)
-      if (closed || n !== sequence) return
-      messages.value = data.messages
-      hasEarlier.value = data.hasEarlier
-      if (['failed', 'cancelled', 'requires_action'].includes(data.status)) {
-        waiting.value = false
-        note.value = '本轮已停止或需要人工处理'
-        return
-      }
-      const last = data.messages[data.messages.length - 1]
-      waiting.value =
-        data.status === 'in_progress' ||
-        data.status === 'queued' ||
-        !last ||
-        last.role === 'user' ||
-        (!!priorAnswer && last.id === priorAnswer)
-      if (waiting.value && Date.now() < deadline) timer = setTimeout(read, 1500)
-      else if (waiting.value) {
-        waiting.value = false
-        note.value = '仍在等待回复，可稍后重新读取。'
-      }
-    } catch {
-      if (!closed && n === sequence) {
-        waiting.value = false
-        note.value = '读取失败，请重新打开对话。'
-      }
+  waiting.value = true
+  const selected = code.value,
+    tenant = getTenantId(),
+    employee = useUserStore().getUser.id
+  const ctrl = new AbortController()
+  live.follow(
+    (cursor, receive) => api.observe(selected, id, cursor, ctrl.signal, receive),
+    () => ctrl.abort(),
+    () => !closed && tenant === getTenantId() && employee === useUserStore().getUser.id
+  )
+}
+async function review() {
+  if (!approval.value || sending.value) return
+  const body = reviewBody(approval.value, choices.value)
+  if (!body) return
+  const n = sequence
+  sending.value = true
+  try {
+    await api.decide(code.value, sid.value, body, crypto.randomUUID())
+    if (n === sequence) openChat(sid.value)
+  } catch {
+    if (n === sequence) {
+      openChat(sid.value)
+      note.value = '正在核对最新审批状态'
     }
+  } finally {
+    sending.value = false
   }
-  await read()
 }
 async function submit() {
   const text = draft.value.trim()
   if (!text || !code.value || sending.value || waiting.value) return
-  const n = sequence,
-    priorAnswer = messages.value.filter((m) => m.role === 'assistant').slice(-1)[0]?.id || ''
+  const n = sequence
   const key =
     'agent-draft:' +
     getTenantId() +
@@ -181,7 +188,7 @@ async function submit() {
     sessionStorage.removeItem(key)
     if (closed || n !== sequence) return
     draft.value = ''
-    await openChat(id, priorAnswer)
+    openChat(id)
     await loadList()
   } catch {
     if (!closed && n === sequence) note.value = '提交未获确认，可重试原问题。'
@@ -199,6 +206,15 @@ onMounted(async () => {
   } catch {
     note.value = '无法访问企业助手'
   }
+})
+let paused = false
+onDeactivated(() => {
+  paused = true
+  live.stop()
+})
+onActivated(() => {
+  if (paused && sid.value) openChat(sid.value)
+  paused = false
 })
 onBeforeUnmount(() => {
   closed = true

@@ -1,18 +1,12 @@
+import { fetchEventSource } from '@microsoft/fetch-event-source'
+import { config } from '@/config/axios/config'
+import { formatToken, getAccessToken, getTenantId } from '@/utils/auth'
+import type { ChatHistory, Frame } from './conversation'
 import request from '@/config/axios'
 export interface ChatSession {
   id: string
   title: string
   status: string
-}
-export interface ChatMessage {
-  id: string
-  role: 'user' | 'assistant'
-  text: string
-}
-export interface ChatHistory {
-  messages: ChatMessage[]
-  status: string
-  hasEarlier: boolean
 }
 const root = '/ai-platform/assistants'
 const threads = (code: string) => root + '/' + encodeURIComponent(code) + '/sessions'
@@ -34,3 +28,47 @@ export const send = (code: string, id: string, text: string, key: string, model?
     data: { text, model: model || undefined },
     headers: { 'Idempotency-Key': key }
   })
+
+export const decide = (code: string, id: string, data: object, key: string) =>
+  request.post({
+    url: threads(code) + '/' + id + '/approval',
+    data,
+    headers: { 'Idempotency-Key': key }
+  })
+
+export async function observe(
+  code: string,
+  id: string,
+  cursor: string | undefined,
+  signal: AbortSignal,
+  onmessage: (frame: Frame) => void
+) {
+  await fetchEventSource(config.base_url + threads(code) + '/' + id + '/events', {
+    method: 'POST',
+    signal,
+    openWhenHidden: true,
+    body: JSON.stringify({ cursor }),
+    headers: {
+      Authorization: formatToken(getAccessToken()),
+      'tenant-id': String(getTenantId()),
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream'
+    },
+    async onopen(response) {
+      if (response.ok && response.headers.get('content-type')?.startsWith('text/event-stream'))
+        return
+      const failure = await response.json().catch(() => null)
+      if (!signal.aborted && (response.status === 401 || failure?.code === 401)) {
+        // The normal Axios transport coordinates refresh for concurrent requests.
+        await history(code, id)
+      }
+      throw new Error('无法订阅会话')
+    },
+    onmessage(frame) {
+      if (frame.data) onmessage(frame)
+    },
+    onerror(error) {
+      throw error
+    }
+  })
+}

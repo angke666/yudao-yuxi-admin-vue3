@@ -26,6 +26,14 @@ def employee(app):
     (pages / "user").mkdir()
     shutil.copy2(HERE / "employee/pages-agent/index.vue", pages / "index/index.vue")
     shutil.copy2(HERE / "employee/profile.vue", pages / "user/index.vue")
+    http = app / "src/http"
+    shutil.copy2(HERE.parent / "src/api/ai-platform/assistant/conversation.ts", http / "conversation.ts")
+    shutil.copy2(HERE / "employee/observe.ts", http / "assistant-stream.ts")
+    sse = http / "sse.ts"
+    replace_once(sse, "function createSseParser<T>", "export function createSseParser<T>")
+    replace_once(sse, "// #ifdef MP-WEIXIN\nimport { AbortController", "// #ifdef MP-WEIXIN || APP-PLUS\nimport { AbortController")
+    replace_once(sse, "// #ifdef MP-WEIXIN\n  controller", "// #ifdef MP-WEIXIN || APP-PLUS\n  controller")
+    replace_once(sse, "// #ifndef MP-WEIXIN\n  controller", "// #ifndef MP-WEIXIN || APP-PLUS\n  controller")
     for path in (app / "src").glob("pages-*"):
         if path.name != "pages-core":
             shutil.rmtree(path)

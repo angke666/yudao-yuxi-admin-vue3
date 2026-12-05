@@ -26,7 +26,9 @@ corepack pnpm build:app
 | 登录、租户与身份 | 复用芋道员工移动登录及 System，页面与 Java 均校验 ai-platform:assistant:use。 |
 | 助手选择 | /admin-api/ai-platform/assistants/catalog 返回允许使用的客服、内部服务台等助手。 |
 | 模型选择 | /admin-api/ai-platform/assistants/{code}/models 返回该租户、该助手开通的模型别名。首条和后续消息可传 model。默认沿用会话或助手模型。模型凭据仅在服务端保存。 |
-| 对话与历史 | 复用现有 sessions、messages 和个人历史接口，以请求标识去重，用户和租户分别隔离。轻量客户端轮询回复，完整原生工作台支持 SSE。 |
+| 对话与历史 | 复用现有 sessions、messages 和个人历史接口，以请求标识去重，用户和租户分别隔离。各端通过 SSE 订阅文本增量和工具卡。切换设备可打开同一条员工会话并处理工具审批。断线按事件游标恢复；事件过期时回读持久快照。 |
+
+H5 复用上游 fetch 流式读取，微信小程序复用上游分块接收，App 使用 HTML5+ XMLHttpRequest 的进度事件。三端共用同一个会话状态处理模块。
 
 ## 后台维护
 
