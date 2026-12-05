@@ -3,6 +3,7 @@ import { onHide, onShow, onUnload } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { useConversation, reviewBody, toolState } from '@/http/conversation'
 import { observe, createSseController } from '@/http/assistant-stream'
+import { loadMobileApp, openUpgrade, type MobileConfig } from '@/http/mobile-app'
 import { http } from '@/http/http'
 import { useAccess } from '@/hooks/useAccess'
 import { useUserStore } from '@/store/user'
@@ -21,6 +22,10 @@ const draft = ref(''),
   sending = ref(false)
 const canReview = computed(() => approval.value && reviewBody(approval.value, choices.value))
 const user = useUserStore()
+const config = ref<MobileConfig>(),
+  configError = ref(false)
+const catalogReady = ref(false)
+let manualAssistant = false
 const { hasAccessByCodes } = useAccess()
 const models = ref<string[]>([]),
   model = ref('')
@@ -94,7 +99,24 @@ async function review() {
     sending.value = false
   }
 }
+const shortcuts = computed(() =>
+  (config.value?.shortcuts || []).filter(
+    (link) =>
+      !link.target.startsWith('assistant:') ||
+      (catalogReady.value && codes.value.includes(link.target.slice(10)))
+  )
+)
+function openShortcut(target: string) {
+  if (target === 'profile') uni.switchTab({ url: '/pages/user/index' })
+  else if (target === 'privacy' || target === 'agreement')
+    uni.navigateTo({ url: '/pages-core/user/settings/' + target + '/index' })
+  else {
+    const i = codes.value.indexOf(target.slice(10))
+    if (i >= 0) void selectCode(i)
+  }
+}
 async function selectCode(i: number) {
+  manualAssistant = true
   fresh()
   code.value = codes.value[i] || ''
   sessions.value = []
@@ -105,13 +127,30 @@ async function selectCode(i: number) {
 async function start() {
   active = true
   stop()
+  config.value = undefined
+  configError.value = false
+  catalogReady.value = false
   const scope = currentScope()
   if (identity !== scope) {
     fresh()
     codes.value = []
     code.value = ''
     sessions.value = []
+    models.value = []
+    model.value = ''
+    manualAssistant = false
     identity = scope
+  }
+  const n = epoch
+  try {
+    const value = await loadMobileApp()
+    if (!active || n !== epoch || currentScope() !== scope) return
+    config.value = value
+    uni.setNavigationBarTitle({ title: value.name })
+    if (value.update.action === 'required') return
+  } catch {
+    if (active && n === epoch) configError.value = true
+    return
   }
   if (!hasAccessByCodes(['ai-platform:assistant:use'])) {
     fresh()
@@ -121,22 +160,28 @@ async function start() {
     note.value = '当前员工未开通企业助手'
     return
   }
-  const n = epoch
   try {
     const allowed = await http.get<string[]>(base + '/catalog')
     if (!active || n !== epoch) return
     codes.value = allowed
-    if (!allowed.includes(code.value)) {
+    if (!allowed.includes(code.value) || (!manualAssistant && !sid.value)) {
+      live.clear()
       sid.value = ''
-      messages.value = []
-      code.value = allowed.includes('support') ? 'support' : allowed[0] || ''
+      sessions.value = []
+      models.value = []
+      model.value = ''
+      const preferred = config.value?.homeAssistant || 'support'
+      code.value = allowed.includes(preferred) ? preferred : allowed[0] || ''
     }
     if (!code.value) {
       note.value = '当前租户尚未开通助手'
       return
     }
     await Promise.all([fetchList(n), loadModels(n)])
-    if (active && n === epoch && sid.value) await showSession(sid.value)
+    if (active && n === epoch) {
+      catalogReady.value = true
+      if (sid.value) await showSession(sid.value)
+    }
   } catch {
     if (active && n === epoch) note.value = '无法加载助手'
   }
@@ -145,6 +190,9 @@ async function send() {
   const text = draft.value.trim()
   if (
     !active ||
+    !catalogReady.value ||
+    !config.value ||
+    config.value.update.action === 'required' ||
     !code.value ||
     !text ||
     sending.value ||
@@ -201,67 +249,104 @@ onUnload(() => {
 </script>
 <template>
   <view class="screen">
-    <view class="bar"
-      ><picker
-        :disabled="sending"
-        :range="codeLabels"
-        @change="selectCode(Number($event.detail.value))"
-        ><view class="control">{{ labels[code] || code || '选择助手' }} ▾</view></picker
-      ><button size="mini" :disabled="sending" @click="fresh">新对话</button></view
+    <view v-if="configError" class="status"
+      ><text>无法读取应用配置</text><button size="mini" @click="start">重试</button></view
     >
-    <picker
-      v-if="code"
-      :disabled="sending || waiting"
-      :range="modelLabels"
-      @change="model = models[Number($event.detail.value) - 1] || ''"
-      ><view class="control">模型 · {{ model || '沿用会话或助手模型' }} ▾</view></picker
-    >
-    <picker
-      v-if="sessions.length"
-      :disabled="sending"
-      :range="sessions"
-      range-key="title"
-      @change="showSession(sessions[Number($event.detail.value)].id)"
-      ><view class="control">最近对话 ▾</view></picker
-    >
-    <view v-for="m in messages" :key="m.id" class="message" :class="m.role"
-      ><text class="author">{{ m.role === 'user' ? '我' : '助手' }}</text
-      ><text selectable>{{ m.text }}</text></view
-    >
-    <view v-for="tool in tools" :key="tool.id" class="message tool-card">
-      <text class="author">{{ tool.name || '工具' }} · {{ toolState(tool.status) }}</text>
-      <view v-for="(v, k) in tool.result" :key="k">{{ k }} · {{ v }}</view>
-    </view>
-    <view v-if="approval" class="message">
-      <text class="author">工具审批</text>
-      <view v-for="call in approval.calls" :key="call.id">
-        <text>{{ call.name }}</text>
-        <view v-for="(v, k) in call.fields" :key="k">{{ k }} · {{ v }}</view>
-        <button
-          v-for="v in call.choices"
-          :key="v"
-          size="mini"
-          :type="choices[call.id] === v ? 'primary' : 'default'"
-          @click="choices[call.id] = v"
-          >{{ v === 'approve' ? '同意' : '拒绝' }}</button
-        >
+    <view v-else-if="!config" class="status">正在加载应用配置…</view>
+    <template v-else>
+      <view class="brand"
+        ><image v-if="config.logo" :src="config.logo" mode="aspectFit" class="brand-icon" /><text>{{
+          config.name
+        }}</text></view
+      >
+      <view v-if="config.welcome">{{ config.welcome }}</view>
+      <view v-if="config.update.action !== 'none'" class="message">
+        <text class="author">{{
+          config.update.action === 'required' ? '请升级后继续使用' : '有新版本可用'
+        }}</text>
+        <text>{{ config.update.notes }}</text
+        ><button size="mini" @click="openUpgrade(config.update.url)">前往更新</button>
       </view>
-      <button size="mini" :disabled="sending || !canReview" @click="review">提交决定</button>
-    </view>
-    <view v-if="hasEarlier" class="status">当前显示最近的对话内容</view>
-    <view v-if="waiting && !approval && !note" class="status">助手正在处理…</view>
-    <view v-if="note" class="status">{{ note }}</view
-    ><button v-if="sid && (!waiting || note)" size="mini" @click="showSession(sid)"
-      >重新读取</button
-    >
-    <textarea v-model="draft" :maxlength="8000" placeholder="输入问题" class="input" />
-    <button
-      type="primary"
-      :loading="sending"
-      :disabled="!draft.trim() || !code || waiting || sending"
-      @click="send"
-      >发送</button
-    >
+      <template v-if="config.update.action !== 'required'">
+        <view v-if="shortcuts.length" class="shortcuts">
+          <button
+            v-for="link in shortcuts"
+            :key="link.target"
+            :disabled="sending"
+            size="mini"
+            @click="openShortcut(link.target)"
+            >{{ link.label }}</button
+          >
+        </view>
+        <view v-if="!catalogReady" class="status">
+          {{ note || '正在加载助手…' }}
+          <button v-if="note" size="mini" @click="start">重新读取</button>
+        </view>
+        <template v-else>
+          <view class="bar"
+            ><picker
+              :disabled="sending"
+              :range="codeLabels"
+              @change="selectCode(Number($event.detail.value))"
+              ><view class="control">{{ labels[code] || code || '选择助手' }} ▾</view></picker
+            ><button size="mini" :disabled="sending" @click="fresh">新对话</button></view
+          >
+          <picker
+            v-if="code"
+            :disabled="sending || waiting"
+            :range="modelLabels"
+            @change="model = models[Number($event.detail.value) - 1] || ''"
+            ><view class="control">模型 · {{ model || '沿用会话或助手模型' }} ▾</view></picker
+          >
+          <picker
+            v-if="sessions.length"
+            :disabled="sending"
+            :range="sessions"
+            range-key="title"
+            @change="showSession(sessions[Number($event.detail.value)].id)"
+            ><view class="control">最近对话 ▾</view></picker
+          >
+          <view v-for="m in messages" :key="m.id" class="message" :class="m.role"
+            ><text class="author">{{ m.role === 'user' ? '我' : '助手' }}</text
+            ><text selectable>{{ m.text }}</text></view
+          >
+          <view v-for="tool in tools" :key="tool.id" class="message tool-card">
+            <text class="author">{{ tool.name || '工具' }} · {{ toolState(tool.status) }}</text>
+            <view v-for="(v, k) in tool.result" :key="k">{{ k }} · {{ v }}</view>
+          </view>
+          <view v-if="approval" class="message">
+            <text class="author">工具审批</text>
+            <view v-for="call in approval.calls" :key="call.id">
+              <text>{{ call.name }}</text>
+              <view v-for="(v, k) in call.fields" :key="k">{{ k }} · {{ v }}</view>
+              <button
+                v-for="v in call.choices"
+                :key="v"
+                size="mini"
+                :type="choices[call.id] === v ? 'primary' : 'default'"
+                @click="choices[call.id] = v"
+                >{{ v === 'approve' ? '同意' : '拒绝' }}</button
+              >
+            </view>
+            <button size="mini" :disabled="sending || !canReview" @click="review">提交决定</button>
+          </view>
+          <view v-if="hasEarlier" class="status">当前显示最近的对话内容</view>
+          <view v-if="waiting && !approval && !note" class="status">助手正在处理…</view>
+          <view v-if="note" class="status">{{ note }}</view
+          ><button v-if="sid && (!waiting || note)" size="mini" @click="showSession(sid)"
+            >重新读取</button
+          >
+          <textarea v-model="draft" :maxlength="8000" placeholder="输入问题" class="input" />
+          <button
+            type="primary"
+            :loading="sending"
+            :disabled="!draft.trim() || !code || waiting || sending"
+            @click="send"
+            >发送</button
+          >
+        </template>
+      </template>
+    </template>
   </view>
 </template>
 <style scoped>
@@ -270,6 +355,27 @@ onUnload(() => {
   color: #253348;
   background: #fff;
   min-height: 88vh;
+}
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin: 16rpx 0;
+}
+.shortcuts button {
+  margin: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+  font-size: 36rpx;
+  font-weight: 600;
+}
+.brand-icon {
+  width: 64rpx;
+  height: 64rpx;
 }
 .bar {
   display: flex;

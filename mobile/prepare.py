@@ -29,6 +29,25 @@ def employee(app):
     http = app / "src/http"
     shutil.copy2(HERE.parent / "src/api/ai-platform/assistant/conversation.ts", http / "conversation.ts")
     shutil.copy2(HERE / "employee/observe.ts", http / "assistant-stream.ts")
+    shutil.copy2(HERE / "employee/mobile-app.ts", http / "mobile-app.ts")
+    for kind in ("agreement", "privacy"):
+        legal = app / f"src/pages-core/user/settings/{kind}/index.vue"
+        replace_once(legal, '<view class="p-32rpx">', """<view v-if="state === 'loading'" class="p-32rpx">正在读取协议…</view>
+    <view v-else-if="state === 'error'" class="p-32rpx"><button @click="load">重新读取协议</button></view>
+    <text v-else-if="body" selectable class="block p-32rpx" style="white-space:pre-wrap">{{ body }}</text>
+    <view v-else class="p-32rpx">""")
+        replace_once(legal, "definePage({", f"""const {{ body, state, load }} = usePublishedLegal('{kind}')
+definePage({{
+  excludeLoginPath: true,""")
+        replace_once(legal, '<script lang="ts" setup>', '<script lang="ts" setup>\nimport { usePublishedLegal } from \'@/http/mobile-app\'')
+    app_vue = app / "src/App.vue"
+    replace_once(app_vue, "onLaunch((options) => {", """// #ifdef MP-WEIXIN
+import registerUpdate from '@/utils/updateManager.wx'
+// #endif
+onLaunch((options) => {
+  // #ifdef MP-WEIXIN
+  registerUpdate()
+  // #endif""")
     sse = http / "sse.ts"
     replace_once(sse, "function createSseParser<T>", "export function createSseParser<T>")
     replace_once(sse, "// #ifdef MP-WEIXIN\nimport { AbortController", "// #ifdef MP-WEIXIN || APP-PLUS\nimport { AbortController")
