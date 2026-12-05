@@ -146,6 +146,7 @@ export const generateRoute = (routes: AppCustomRouteRecordRaw[]): AppRouteRecord
         route.children.length > 0 &&
         (route.alwaysShow !== undefined ? route.alwaysShow : true)
     } as any
+    if (route.component === 'ai-platform/studio/index') meta.viewKey = 'NativeStudio:' + route.path
     if (route.component === 'ai-platform/creation/index') {
       // Selecting a saved work changes the query without replacing its active stream.
       meta.viewKey = 'YuxiCreationWorkshop'

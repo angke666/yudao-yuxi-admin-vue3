@@ -10,6 +10,12 @@
         </select></label
       >
       <label
+        >模型<select v-model="model" :disabled="sending || waiting"
+          ><option value="">沿用会话或助手模型</option
+          ><option v-for="m in allowedModels" :key="m" :value="m">{{ m }}</option></select
+        ></label
+      >
+      <label
         >最近对话<select :value="sid" :disabled="sending" @change="chooseSession">
           <option value="">新对话</option
           ><option v-for="item in sessions" :key="item.id" :value="item.id">{{
@@ -61,6 +67,15 @@ const codes = ref<string[]>([]),
   note = ref('')
 const sessions = ref<api.ChatSession[]>([]),
   messages = ref<api.ChatMessage[]>([])
+const model = ref(''),
+  allowedModels = ref<string[]>([])
+async function loadModels() {
+  const chosen = code.value
+  model.value = ''
+  allowedModels.value = []
+  const options = await api.models(chosen)
+  if (!closed && code.value === chosen) allowedModels.value = options
+}
 const names: Record<string, string> = { support: '企业客服', helpdesk: '内部服务台' }
 const waiting = ref(false),
   sending = ref(false),
@@ -90,7 +105,7 @@ async function chooseAssistant(e: Event) {
   newChat()
   code.value = (e.target as HTMLSelectElement).value
   sessions.value = []
-  await loadList()
+  await Promise.all([loadList(), loadModels()])
 }
 function chooseSession(e: Event) {
   draft.value = ''
@@ -151,17 +166,18 @@ async function submit() {
     sid.value
   sending.value = true
   try {
-    let intent: { text: string; id: string } | null = null
+    let intent: { text: string; id: string; model?: string } | null = null
     try {
       intent = JSON.parse(sessionStorage.getItem(key) || 'null')
     } catch {
       /* Retry metadata can be replaced. */
     }
-    if (intent?.text !== text) intent = { text, id: crypto.randomUUID() }
+    if (intent?.text !== text || intent.model !== model.value)
+      intent = { text, id: crypto.randomUUID(), model: model.value }
     sessionStorage.setItem(key, JSON.stringify(intent))
     let id = sid.value
-    if (id) await api.send(code.value, id, text, intent.id)
-    else id = (await api.begin(code.value, text, intent.id)).id
+    if (id) await api.send(code.value, id, text, intent.id, model.value)
+    else id = (await api.begin(code.value, text, intent.id, model.value)).id
     sessionStorage.removeItem(key)
     if (closed || n !== sequence) return
     draft.value = ''
@@ -178,7 +194,7 @@ onMounted(async () => {
     codes.value = await api.catalog()
     if (closed) return
     code.value = codes.value.includes('support') ? 'support' : codes.value[0] || ''
-    if (code.value) await loadList()
+    if (code.value) await Promise.all([loadList(), loadModels()])
     else note.value = '当前租户尚未开通助手'
   } catch {
     note.value = '无法访问企业助手'

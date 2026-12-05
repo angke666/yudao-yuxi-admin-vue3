@@ -35,6 +35,12 @@ import { Layout } from '@/utils/routerHelper'
  **/
 const remainingRouter: AppRouteRecordRaw[] = [
   {
+    path: '/m/workbench',
+    name: 'MobileNativeAiStudio',
+    component: () => import('@/views/ai-platform/studio/index.vue'),
+    meta: { title: 'AI 工作台', hidden: true, canTo: true, noCache: true, viewKey:'MobileNativeStudio' }
+  },
+  {
     path: '/m/agent',
     name: 'MobileEnterpriseAssistant',
     component: () => import('@/views/ai-platform/assistant/index.vue'),

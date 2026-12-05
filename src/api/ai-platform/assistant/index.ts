@@ -20,15 +20,17 @@ export const catalog = () => request.get<string[]>({ url: root + '/catalog' })
 export const list = (code: string) => request.get<ChatSession[]>({ url: threads(code) })
 export const history = (code: string, id: string) =>
   request.get<ChatHistory>({ url: threads(code) + '/' + id })
-export const begin = (code: string, text: string, key: string) =>
+export const models = (code: string) =>
+  request.get<string[]>({ url: root + '/' + encodeURIComponent(code) + '/models' })
+export const begin = (code: string, text: string, key: string, model?: string) =>
   request.post<ChatSession>({
     url: threads(code),
-    data: { text },
+    data: { text, model: model || undefined },
     headers: { 'Idempotency-Key': key }
   })
-export const send = (code: string, id: string, text: string, key: string) =>
+export const send = (code: string, id: string, text: string, key: string, model?: string) =>
   request.post<boolean>({
     url: threads(code) + '/' + id + '/messages',
-    data: { text },
+    data: { text, model: model || undefined },
     headers: { 'Idempotency-Key': key }
   })

@@ -32,3 +32,4 @@ auto-*.d.ts
 output
 .playwright-cli
 .playwright-mcp
+/public/yuxi-studio/
