@@ -38,6 +38,29 @@
         >确认并创建复核工单</el-button
       >
       <p v-if="work.receipt">复核工单 {{ work.receipt }}</p>
+      <div v-if="work.state !== 'running'" class="review-usage">
+        <el-button :loading="loadingUsage" @click="loadUsage">查看模型用量</el-button>
+        <template v-if="usageRows">
+          <p v-if="!usageRows.length">本次审核暂无模型用量回执</p>
+          <el-table v-else :data="usageRows">
+            <el-table-column label="总 Token" min-width="104">
+              <template #default="{ row }">{{ row.totalTokens ?? '待核对' }}</template>
+            </el-table-column>
+            <el-table-column label="测试费用" min-width="140">
+              <template #default="{ row }">
+                {{
+                  row.priceVersion === null
+                    ? '未启用试算'
+                    : row.testAmount === null
+                      ? '待核对'
+                      : row.testAmount + ' ' + row.currency
+                }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="priceVersion" label="费率版本" min-width="130" />
+          </el-table>
+        </template>
+      </div>
     </section>
   </ContentWrap>
 </template>
@@ -52,6 +75,8 @@ const subject = ref('')
 const history = ref<string[]>([])
 const work = ref<api.Review>()
 const busy = ref(false)
+const loadingUsage = ref(false)
+const usageRows = ref<api.ReviewUsage[]>()
 const message = useMessage()
 const facts = computed(() =>
   work.value?.evidence && ['waiting', 'done'].includes(work.value.state)
@@ -63,6 +88,8 @@ let revision = 0
 const storageKey = 'contract-review:intent:' + getTenantId() + ':' + useUserStore().getUser.id
 function detach() {
   clearTimeout(timer)
+  usageRows.value = undefined
+  loadingUsage.value = false
   return ++revision
 }
 function display(value: api.Review, n: number) {
@@ -104,6 +131,17 @@ async function start() {
     busy.value = false
   }
 }
+async function loadUsage() {
+  if (!work.value || loadingUsage.value) return
+  const n = revision
+  loadingUsage.value = true
+  try {
+    const rows = await api.readUsage(work.value.id)
+    if (n === revision) usageRows.value = rows
+  } finally {
+    if (n === revision) loadingUsage.value = false
+  }
+}
 async function confirm() {
   if (!work.value || busy.value) return
   const id = work.value.id
@@ -143,6 +181,9 @@ section {
 .el-form-item {
   max-width: 640px;
   margin-bottom: 18px;
+}
+.review-usage {
+  margin-top: 18px;
 }
 .policy {
   white-space: pre-wrap;
