@@ -2,6 +2,7 @@ import { store } from '@/store'
 import { defineStore } from 'pinia'
 import { getAccessToken, removeToken } from '@/utils/auth'
 import { CACHE_KEY, useCache, deleteUserCache } from '@/hooks/web/useCache'
+import { currentMenus } from '@/api/ai-platform/access'
 import { getInfo, loginOut } from '@/api/login'
 import { resetRouter } from '@/router'
 import { usePermissionStoreWithOut } from './permission'
@@ -75,6 +76,7 @@ export const useUserStore = defineStore('admin-user', {
           userInfo = await getInfo()
         } catch (error) {}
       }
+      const menus = await currentMenus(userInfo.menus || [])
       // 加载期间已登出（可能已有其他用户登录）：丢弃旧结果，不写入状态与缓存
       if (!isCurrentSession(epoch)) {
         throw new Error('登录会话已结束，丢弃过期的用户信息')
@@ -84,7 +86,7 @@ export const useUserStore = defineStore('admin-user', {
       this.user = userInfo.user
       this.isSetUser = true
       wsCache.set(CACHE_KEY.USER, userInfo)
-      wsCache.set(CACHE_KEY.ROLE_ROUTERS, userInfo.menus)
+      wsCache.set(CACHE_KEY.ROLE_ROUTERS, menus)
     },
     async setUserAvatarAction(avatar: string) {
       const userInfo = wsCache.get(CACHE_KEY.USER)

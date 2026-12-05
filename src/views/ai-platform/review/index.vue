@@ -1,11 +1,16 @@
 <template>
   <ContentWrap>
     <h2>合同审核</h2>
+    <el-alert v-if="entryError" type="error" :closable="false" :title="entryError" />
     <el-form label-position="top" @submit.prevent="start">
       <el-form-item label="合同编号"
         ><el-input v-model="subject" maxlength="64" placeholder="输入合同编号"
       /></el-form-item>
-      <el-button native-type="submit" type="primary" :loading="busy" :disabled="!subject.trim()"
+      <el-button
+        native-type="submit"
+        type="primary"
+        :loading="busy"
+        :disabled="!subject.trim() || !!entryError"
         >查询合同与制度</el-button
       >
     </el-form>
@@ -42,6 +47,7 @@ import { getTenantId } from '@/utils/auth'
 import { useUserStore } from '@/store/modules/user'
 defineOptions({ name: 'ContractReview' })
 const states = { running: '查询中', waiting: '待人工确认', done: '已建工单', failed: '查询未完成' }
+const entryError = ref('')
 const subject = ref('')
 const history = ref<string[]>([])
 const work = ref<api.Review>()
@@ -113,8 +119,19 @@ async function confirm() {
   }
 }
 onMounted(async () => {
-  history.value = await api.recent()
-  if (history.value.length && !work.value && !busy.value) await select(history.value[0])
+  try {
+    history.value = await api.recent(true)
+  } catch (err) {
+    entryError.value = err instanceof Error ? err.message : '合同审核服务暂时无法访问，请重新加载'
+    return
+  }
+  if (history.value.length && !work.value && !busy.value) {
+    try {
+      await select(history.value[0])
+    } catch {
+      message.warning('最近一条审核记录暂时无法读取')
+    }
+  }
 })
 onBeforeUnmount(detach)
 </script>

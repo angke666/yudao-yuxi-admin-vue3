@@ -206,9 +206,9 @@ onMounted(async () => {
     code.value =
       catalog.value.find((entry) => entry.code === 'support')?.code || catalog.value[0]?.code || ''
     if (code.value) await Promise.all([loadList(), loadModels()])
-    else note.value = '当前租户尚未开通助手'
-  } catch {
-    note.value = '无法访问企业助手'
+    else note.value = '当前账号没有可用助手，请管理员核对租户助手绑定与 Yuxi 共享范围'
+  } catch (err) {
+    note.value = err instanceof Error ? err.message : '企业助手服务暂时无法访问，请稍后重试'
   }
 })
 let paused = false

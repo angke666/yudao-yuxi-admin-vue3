@@ -319,14 +319,18 @@ watch(
 onMounted(async () => {
   try {
     kinds.value = await api.getKinds()
-    if (closed || !kinds.value.length) return
+    if (closed) return
+    if (!kinds.value.length) {
+      notice.value = '当前租户没有配置创作类型'
+      return
+    }
     kind.value = kinds.value[0]
     await nextTick()
     initialising = false
     await loadList()
     if (!closed && typeof route.query.work === 'string') void openWork(route.query.work)
-  } catch {
-    notice.value = '无法加载当前租户的创作权限'
+  } catch (err) {
+    notice.value = err instanceof Error ? err.message : '创作服务暂时无法访问，请稍后重试'
   }
 })
 onBeforeUnmount(() => {

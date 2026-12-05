@@ -23,7 +23,7 @@ export interface Work {
   outputTokens: number | null
 }
 const base = '/ai-platform/creation'
-export const getKinds = () => request.get<Kind[]>({ url: base + '/kinds' })
+export const getKinds = () => request.get<Kind[]>({ url: base + '/kinds', silent: true })
 export const getWorks = (kind: Kind, after?: string) =>
   request.get<{ items: Work[]; nextCursor: string | null }>({
     url: base + '/works',

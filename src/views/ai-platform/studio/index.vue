@@ -8,6 +8,8 @@
 <script setup lang="ts">
 import { formatToken, getAccessToken, getTenantId, getVisitTenantId } from '@/utils/auth'
 import { useUserStore } from '@/store/modules/user'
+import { studioJson } from './entry'
+import { getInfo } from '@/api/login'
 import { inMountOrder } from './mountQueue'
 defineOptions({ name: 'NativeAiStudio' })
 const router = useRouter(),
@@ -71,15 +73,14 @@ onMounted(async () => {
     await inMountOrder(async () => {
       if (disposed || !target.value) return
       if (!Object.hasOwn(paths, section)) throw new Error('无效的芋道菜单')
-      const access = await (
-        await fetch('/admin-api/ai-platform/studio/entry/' + section, { headers: headers() })
-      ).json()
-      if (access.code !== 0 || !Array.isArray(access.data))
-        throw new Error('没有此菜单权限，或所属租户尚未开通工作台')
-      const me = await (
-        await fetch('/admin-api/ai-platform/studio/api/auth/me', { headers: headers() })
-      ).json()
-      if (!me.uid || !me.role) throw new Error('工作台用户映射未就绪')
+      const access = await studioJson(
+        '/admin-api/ai-platform/studio/entry/' + section,
+        headers,
+        getInfo
+      )
+      if (!Array.isArray(access.data)) throw new Error('工作台菜单响应格式异常，请核对服务版本')
+      const me = await studioJson('/admin-api/ai-platform/studio/api/auth/me', headers, getInfo)
+      if (!me.uid || !me.role) throw new Error('工作台用户响应格式异常，请核对 Yuxi 服务版本')
       const res = await fetch(base + 'studio-manifest.json', { cache: 'no-cache' })
       if (!res.ok) throw new Error('尚未部署工作台页面资源')
       const manifest = await res.json(),

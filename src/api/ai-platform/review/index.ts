@@ -9,7 +9,7 @@ export interface Review {
   release: { version: string }
 }
 const root = '/ai-platform/reviews'
-export const recent = () => request.get<string[]>({ url: root })
+export const recent = (silent = false) => request.get<string[]>({ url: root, silent })
 export const read = (id: string) => request.get<Review>({ url: root + '/' + id })
 export const begin = (subject: string, key: string) =>
   request.post<Review>({ url: root, data: { subject }, headers: { 'Idempotency-Key': key } })

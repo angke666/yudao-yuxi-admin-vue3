@@ -15,7 +15,8 @@ export interface CatalogEntry {
   name: string
   description: string
 }
-export const entries = () => request.get<CatalogEntry[]>({ url: root + '/catalog/entries' })
+export const entries = () =>
+  request.get<CatalogEntry[]>({ url: root + '/catalog/entries', silent: true })
 export const catalog = () => request.get<string[]>({ url: root + '/catalog' })
 export const list = (code: string) => request.get<ChatSession[]>({ url: threads(code) })
 export const history = (code: string, id: string) =>

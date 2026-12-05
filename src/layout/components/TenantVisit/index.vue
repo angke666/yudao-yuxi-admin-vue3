@@ -18,6 +18,8 @@ import { ref, onMounted } from 'vue'
 import * as TenantApi from '@/api/system/tenant'
 import { getVisitTenantId, setVisitTenantId } from '@/utils/auth'
 import { useMessage } from '@/hooks/web/useMessage'
+import { hasAiMenus } from '@/api/ai-platform/access/menus'
+import { useCache, CACHE_KEY } from '@/hooks/web/useCache'
 import { useTagsView } from '@/hooks/web/useTagsView'
 
 const message = useMessage() // 消息弹窗
@@ -31,13 +33,14 @@ const handleChange = (id: number) => {
   setVisitTenantId(id)
   // 关闭其他标签页，只保留当前页
   tagsView.closeOther()
-  // 刷新当前页面
-  tagsView.refreshPage()
   // 提示切换成功
   const tenant = tenants.value.find((item) => item.id === id)
   if (tenant) {
     message.success(`切换当前租户为: ${tenant.name}`)
   }
+  const { wsCache } = useCache()
+  if (hasAiMenus(wsCache.get(CACHE_KEY.ROLE_ROUTERS) || [], true)) window.location.reload()
+  else tagsView.refreshPage()
 }
 
 onMounted(async () => {
