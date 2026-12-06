@@ -1,6 +1,6 @@
 # yudao-yuxi-admin-vue3
 
-员工管理后台与 uni-app 移动工程在同一仓库。开发版个人模型用量页通过 Java 网关查询，依赖 System 已安装并授权对应菜单。PC 浏览器、触屏浏览器和真机分别验收；H5、微信和 App 的构建命令见[移动工程说明](mobile/README.md)。
+员工管理后台与 uni-app 移动工程在同一仓库。v0.2.0 个人模型用量页通过 Java 网关查询，依赖 System 已安装并授权对应菜单。PC 浏览器、触屏浏览器和真机分别验收；H5、微信和 App 的构建命令见[移动工程说明](mobile/README.md)。
 
 [基础 Agent App、H5 与微信小程序](mobile/README.md)复用同一套租户、助手和模型授权。
 
