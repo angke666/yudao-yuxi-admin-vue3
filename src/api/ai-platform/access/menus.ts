@@ -11,15 +11,17 @@ const featureByView = new Map<string, keyof AiMenuAccess>([
   ['ai-platform/assistant/index', 'assistants'],
   ['ai-platform/review/index', 'reviews']
 ])
+const homeTenantViews = new Set(['mobile-app/settings/index', 'ai-platform/usage/index'])
+
 function viewOf(menu: AppCustomRouteRecordRaw) {
   return menu.component?.split('?')[0]
 }
-export function hasAiMenus(menus: AppCustomRouteRecordRaw[], includeMobile = false): boolean {
+export function hasAiMenus(menus: AppCustomRouteRecordRaw[], includeHomeTenant = false): boolean {
   return menus.some(
     (m) =>
       featureByView.has(viewOf(m)) ||
-      (includeMobile && viewOf(m) === 'mobile-app/settings/index') ||
-      (m.children && hasAiMenus(m.children, includeMobile))
+      (includeHomeTenant && homeTenantViews.has(viewOf(m))) ||
+      (m.children && hasAiMenus(m.children, includeHomeTenant))
   )
 }
 export function isMenuAccess(value: unknown): value is AiMenuAccess {
@@ -40,7 +42,7 @@ export function applyMenuAccess(
     const feature = featureByView.get(viewOf(menu))
     if (
       menu.visible &&
-      ((feature && !access[feature]) || (visiting && viewOf(menu) === 'mobile-app/settings/index'))
+      ((feature && !access[feature]) || (visiting && homeTenantViews.has(viewOf(menu))))
     )
       return { ...menu, visible: false }
     if (!menu.children?.length) return menu

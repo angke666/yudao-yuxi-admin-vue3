@@ -80,3 +80,15 @@ test('expired session re-reads the current token once', async (t) => {
   assert.deepEqual(result.data, ['agents:view'])
   assert.equal(count, 1)
 })
+
+test('personal usage stays in the home tenant and hides its empty parent during visits', () => {
+  const menus = [
+    { visible: true, children: [{ visible: true, component: 'ai-platform/usage/index' }] }
+  ]
+  assert.equal(hasAiMenus(menus), false)
+  assert.equal(hasAiMenus(menus, true), true)
+  assert.equal(applyMenuAccess(menus, all), menus)
+  const visiting = applyMenuAccess(menus, all, true)
+  assert.equal(visiting[0].visible, false)
+  assert.equal(visiting[0].children[0].visible, false)
+})
