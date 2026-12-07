@@ -22,7 +22,12 @@
       <el-table-column label="备注" prop="remark" min-width="220" show-overflow-tooltip />
       <el-table-column label="操作" align="right" width="96">
         <template #default="{ row }">
-          <el-button v-hasPermi="['ai1:workflow:test']" link type="primary" @click="openRun(row)">
+          <el-button
+            v-hasPermi="[ragflow ? 'ragflow:assistant:use' : 'ai1:workflow:test']"
+            link
+            type="primary"
+            @click="openRun(row)"
+          >
             运行
           </el-button>
         </template>
@@ -39,12 +44,21 @@
   <Dialog v-model="runVisible" title="运行工作流" width="640px">
     <el-form label-width="80px" :disabled="running">
       <el-form-item label="流程名称">{{ selectedWorkflow?.name }}</el-form-item>
-      <el-form-item label="输入参数">
+      <el-form-item v-if="ragflow" label="提问">
+        <el-input
+          v-model="question"
+          type="textarea"
+          :rows="4"
+          maxlength="8000"
+          placeholder="输入要交给工作流的问题"
+        />
+      </el-form-item>
+      <el-form-item v-else label="输入参数">
         <el-input v-model="parameters" type="textarea" :rows="6" placeholder="请输入 JSON 对象" />
       </el-form-item>
       <el-form-item v-if="result !== undefined" label="执行结果">
         <pre class="m-0 max-h-300px w-full overflow-auto whitespace-pre-wrap break-words">{{
-          JSON.stringify(result, null, 2)
+          typeof result === 'string' ? result : JSON.stringify(result, null, 2)
         }}</pre>
       </el-form-item>
     </el-form>
@@ -58,11 +72,13 @@
 <script setup lang="ts">
 import { CommonStatusEnum } from '@/utils/constants'
 import * as WorkflowApi from '@/api/ai1/workflow'
+import { availableWorkflows, runPublished } from '@/api/ragflow/studio'
+const props = defineProps<{ ragflow?: boolean }>()
 
 defineOptions({ name: 'AiWorkflow' })
 
 interface WorkflowRow {
-  id: number
+  id: number | string
   name: string
   code: string
   remark?: string
@@ -77,12 +93,24 @@ const selectedWorkflow = ref<WorkflowRow>()
 const runVisible = ref(false)
 const running = ref(false)
 const parameters = ref('{}')
+const question = ref('')
 const result = ref<unknown>()
 
 /** 加载启用的工作流 */
 const getList = async () => {
   loading.value = true
   try {
+    if (props.ragflow) {
+      const rows = (await availableWorkflows()).filter((w) => w.name.includes(queryParams.name))
+      total.value = rows.length
+      list.value = rows
+        .slice(
+          (queryParams.pageNo - 1) * queryParams.pageSize,
+          queryParams.pageNo * queryParams.pageSize
+        )
+        .map((w) => ({ ...w, id: w.code }))
+      return
+    }
     const data = await WorkflowApi.getWorkflowPage(queryParams)
     list.value = data.list
     total.value = data.total
@@ -99,6 +127,7 @@ const handleQuery = () => {
 const openRun = (workflow: WorkflowRow) => {
   selectedWorkflow.value = workflow
   parameters.value = '{}'
+  question.value = ''
   result.value = undefined
   runVisible.value = true
 }
@@ -106,6 +135,19 @@ const openRun = (workflow: WorkflowRow) => {
 /** 按保存的工作流定义运行 */
 const handleRun = async () => {
   if (!selectedWorkflow.value) {
+    return
+  }
+  if (props.ragflow) {
+    if (!question.value.trim()) {
+      message.warning('请输入问题')
+      return
+    }
+    running.value = true
+    try {
+      result.value = (await runPublished(selectedWorkflow.value.code, question.value.trim())).answer
+    } finally {
+      running.value = false
+    }
     return
   }
   let params: Record<string, unknown>

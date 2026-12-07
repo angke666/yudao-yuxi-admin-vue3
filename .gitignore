@@ -32,4 +32,8 @@ auto-*.d.ts
 output
 .playwright-cli
 .playwright-mcp
+
+# Generated from the pinned upstream RAGFlow frontend
+/public/ragflow-editor/
+/.cache/ragflow-editor/
 /public/yuxi-studio/
