@@ -1,6 +1,6 @@
 # Yuxi 管理端（Vue3）开发约定
 
-本仓是 yudao-yuxi-vue-pro 三工程中唯一面向员工的页面层：`yudaocode/yudao-ui-admin-vue3` 的 fork（origin=angke666/yudao-yuxi-admin-vue3，upstream 已配置，分支 main）。菜单、权限、租户的业务事实由 Java 管理面持有；Python Agent 引擎只在本仓构建期被借用产物，不在运行时依赖。
+本仓是 `yudaocode/yudao-ui-admin-vue3` 的 fork（origin=angke666/yudao-yuxi-admin-vue3），与 `../yudao-yuxi-cloud`、`../yudao-yuxi-agent-python` 平级放在普通父目录中，不另设资料总仓。配套版本锁与跨仓部署说明直接维护在后端的 `integration/`。菜单、权限、租户的业务事实由 Java 管理面持有；前端构建复用 Python 仓的工作台资源，运行时通过 Java 接口访问引擎能力。
 
 ## 按任务范围加载
 
@@ -81,8 +81,8 @@ Vite 的 mode 名不能取 `local`（会抛错），所以本地脚本写 `--mod
 
 ## ragflow 前端的现状
 
-- `src/views/ragflow/`、`src/api/ragflow/`、`integrations/ragflow-editor/`、`.gitignore` 的两条忽略、`package.json` 的 ragflow 构建步骤和 `src/views/ai1/workflow/index.vue` 的引擎切换，已作为一个提交落在本地 main（`feat: 增加 RAGFlow 工作台页面与编辑器构建入口`），领先 `origin/main`，**尚未推送**。
-- 后端 `ragflow-server` 不在 `../yudao-yuxi-cloud` 根 pom 的 `<modules>` 里，需要显式 `-pl` 才构建得出。没有它时本仓六个 ragflow 页面全部拿不到接口，这是预期的部署边界，不是本仓回归。
+- `src/views/ragflow/`、`src/api/ragflow/` 与 `integrations/ragflow-editor/` 是本仓已跟踪的可选历史集成，不是另一个工程；当前生产构建仍执行其 editor ensure 步骤。
+- 后端 `ragflow-server` 不在 `../yudao-yuxi-cloud` 根 pom 的 `<modules>` 里，构建入口是后端仓内的 `mvn -f yudao-module-ragflow/pom.xml package`，不能用根聚合构建的 `-pl` 选择未登记模块。没有独立服务或未开启网关旧 AI 路由时，相关页面拿不到接口，这是部署边界。
 - 本仓没有 CI（无任何 tracked 流水线），改动 `package.json` 构建链路后至少本地跑一次 `corepack pnpm build:prod` 或说明没跑；`build:local/dev/test/stage` 不覆盖 ragflow ensure，不能拿来替代。
 
 ## 证据规则
