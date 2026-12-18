@@ -1,8 +1,21 @@
 <template>
-  <section class="native-studio">
+  <section
+    class="native-studio"
+    v-loading="loading && !error"
+    element-loading-text="正在加载 AI 工作台…"
+  >
+    <el-alert
+      v-if="narrowWorkbench"
+      type="info"
+      :closable="false"
+      show-icon
+      title="完整工作台建议在平板或桌面使用"
+      class="mb-8px"
+    >
+      <router-link to="/m/agent">改用手机版企业助手</router-link>
+    </el-alert>
     <el-alert v-if="error" type="error" :closable="false" :title="error" />
-    <p v-else-if="loading" role="status">正在加载 AI 工作台…</p>
-    <div ref="target"></div>
+    <div ref="target" class="native-studio__mount"></div>
   </section>
 </template>
 <script setup lang="ts">
@@ -11,12 +24,24 @@ import { useUserStore } from '@/store/modules/user'
 import { studioJson } from './entry'
 import { getInfo } from '@/api/login'
 import { inMountOrder } from './mountQueue'
+import { useAppStore } from '@/store/modules/app'
 defineOptions({ name: 'NativeAiStudio' })
+// 与 scripts/build-ai-studio.mjs 的 BRIDGE_VERSION 保持一致。
+const BRIDGE_VERSION = 2
+const appStore = useAppStore()
+const themeListeners = new Set<(dark: boolean) => void>()
+const stopThemeWatch = watch(
+  () => appStore.getIsDark,
+  (dark) => themeListeners.forEach((listener) => listener(dark))
+)
 const router = useRouter(),
   route = useRoute(),
   target = ref<HTMLElement>(),
   loading = ref(true),
   error = ref('')
+const narrowWorkbench = computed(
+  () => route.path === '/m/workbench' && window.matchMedia('(max-width: 767px)').matches
+)
 const paths: Record<string, string> = {
   chat: '/agent',
   space: '/workspace',
@@ -81,6 +106,10 @@ onMounted(async () => {
       if (!Array.isArray(access.data)) throw new Error('工作台菜单响应格式异常，请核对服务版本')
       const me = await studioJson('/admin-api/ai-platform/studio/api/auth/me', headers, getInfo)
       if (!me.uid || !me.role) throw new Error('工作台用户响应格式异常，请核对 Yuxi 服务版本')
+      const stamp = await fetch(base + 'build.json', { cache: 'no-cache' })
+      const build = stamp.ok ? await stamp.json() : {}
+      if (build.bridgeVersion !== BRIDGE_VERSION)
+        throw new Error('工作台版本与门户不匹配，请按同一版本重新构建 AI 工作台')
       const res = await fetch(base + 'studio-manifest.json', { cache: 'no-cache' })
       if (!res.ok) throw new Error('尚未部署工作台页面资源')
       const manifest = await res.json(),
@@ -146,7 +175,15 @@ onMounted(async () => {
                 }
               })
           },
-          grants: access.data
+          grants: access.data,
+          copy: { promptManagedBy: '系统提示词由芋道「提示词管理」维护。' },
+          theme: {
+            isDark: () => appStore.getIsDark,
+            subscribe: (listener: (dark: boolean) => void) => {
+              themeListeners.add(listener)
+              return () => themeListeners.delete(listener)
+            }
+          }
         },
         oauthReturn ? '/extensions?' + callback.toString() : initial
       )
@@ -173,6 +210,8 @@ function verifyScope() {
 const scopeCheck = window.setInterval(verifyScope, 750)
 window.addEventListener('storage', verifyScope)
 onBeforeUnmount(() => {
+  stopThemeWatch()
+  themeListeners.clear()
   clearInterval(scopeCheck)
   window.removeEventListener('storage', verifyScope)
   disposed = true
@@ -180,8 +219,20 @@ onBeforeUnmount(() => {
 })
 </script>
 <style scoped>
+/* 占满芋道内容区可用高度，工作台内部只保留一层滚动。 */
 .native-studio {
-  min-height: 70vh;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(
+    100vh - var(--top-tool-height) - var(--tags-view-height) - var(--app-footer-height) - 2 *
+      var(--app-content-padding)
+  );
+  min-height: 480px;
+}
+
+.native-studio__mount {
+  flex: 1;
+  min-height: 0;
 }
 </style>

@@ -82,7 +82,6 @@
 
 <script lang="ts" setup>
 import { Markmap } from 'markmap-view'
-import { textOutline } from '@/views/ai-platform/creation/outline'
 import { Transformer } from 'markmap-lib'
 import { Toolbar } from 'markmap-toolbar'
 import markdownit from 'markdown-it'
@@ -107,7 +106,6 @@ const props = withDefaults(
     outputTokens?: number | null // 业务快照：输出 Token，未知为 null
     totalTokens?: number | null // 业务快照：合计 Token，未知为 null
     showUsage?: boolean // 是否展示 Token 用量：真实生成的请求才展示，示例、手工渲染不展示
-    plainLabels?: boolean
     showDownload?: boolean // 是否展示下载按钮
   }>(),
   {
@@ -203,9 +201,7 @@ const update = async () => {
   }
   try {
     updateHeight()
-    const root = props.plainLabels
-      ? textOutline(props.content!)
-      : transformer.transform(processMindMapContent(props.content!)).root
+    const { root } = transformer.transform(processMindMapContent(props.content!))
     await markMap.setData(root)
     await markMap.fit()
     rootTitle.value = root.content || ''

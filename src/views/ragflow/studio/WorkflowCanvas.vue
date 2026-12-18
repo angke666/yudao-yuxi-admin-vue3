@@ -387,43 +387,50 @@ defineExpose({ add, fit })
 <style scoped>
 .canvas-shell {
   position: relative;
+  height: 100%;
   min-width: 0;
   min-height: 480px;
-  height: 100%;
   background: var(--el-fill-color-extra-light);
 }
+
 .canvas-tools {
   position: absolute;
-  left: 12px;
   bottom: 12px;
+  left: 12px;
   z-index: 5;
   display: flex;
   gap: 3px;
 }
+
 .canvas-tools .el-button {
   margin: 0;
 }
+
 .inspector {
-  border-left: 1px solid var(--el-border-color);
   padding: 16px;
   overflow: auto;
   background: var(--el-bg-color);
+  border-left: 1px solid var(--el-border-color);
 }
+
 .inspector-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 16px;
 }
+
 .inspector :deep(.el-form-item) {
   margin-bottom: 13px;
 }
+
 .empty-inspector p,
 .hint {
   font-size: 13px;
-  color: var(--el-text-color-secondary);
   line-height: 1.6;
+  color: var(--el-text-color-secondary);
 }
+
 .empty-inspector {
   display: grid;
   gap: 8px;

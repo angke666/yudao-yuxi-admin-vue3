@@ -6,7 +6,8 @@ from pathlib import Path
 
 
 def verify(build):
-    assert (build / "h5/index.html").is_file()
+    # 手机浏览器统一走门户的 /m/agent，uni-app H5 不再作为发布产物。
+    assert not (build / "h5").exists(), "uni-app H5 不应随移动端发布"
     assert (build / "app/app-service.js").stat().st_size > 0
     assert (build / "app/manifest.json").is_file()
     mini = build / "mp-weixin"
@@ -28,7 +29,6 @@ def verify(build):
     assert max(sizes.values()) <= 2 * 1024**2, sizes
     assert sum(sizes.values()) <= 20 * 1024**2, sizes
     return {
-        "h5": "built",
         "app": "runtime resources built",
         "mp-weixin": "built",
         "tabs": config["pages"][:2],

@@ -18,8 +18,8 @@
 - 类型检查：`corepack pnpm ts:check`。它先跑 `scripts/prepare-types.mjs`，用 Vite 现场生成被 gitignore 的 `src/types/auto-*.d.ts`，所以干净检出可直接跑。
 - 静态检查：`corepack pnpm lint` 一次跑 eslint:check + stylelint:check + prettier:check；修复对应 `lint:eslint` / `lint:style` / `lint:format`。
 - 没有 git 钩子：仓库不装 husky，`.commitlintrc.json` 与 `lint-staged.config.mjs` 都不会自动执行。提交前自己跑 lint，提交信息用中文 + commitlint type 前缀（feat/fix/docs/style/refactor/perf/test/ci/chore/revert/workflow/mod/wip/types/release）。
-- 没有 CI：仓库无任何 tracked 的 workflow 或流水线配置，本地 lint 与 `ts:check` 是唯一门槛，不会有人替你补。
-- 没有登记的测试命令：`tests/*.test.mjs` 用 `node:test` 直接 import `src` 下的 `.ts`，仓库无脚本入口（实际运行方式未验证）。移动产物校验用 `python3 mobile/verify_builds.py`。
+- CI：`.github/workflows/ci.yml` 在 push/PR 上跑 `lint`、`ts:check`、`test`；构建与真实登录验收仍需本地完成。
+- 测试：`corepack pnpm test`（`node --test 'tests/**/*.test.mjs'`，Node 22.18+ 直接加载被 import 的 `.ts`；被测模块不能依赖 `@/` 别名或 Vue SFC，需要时把可测逻辑抽成无别名的纯模块并注入依赖，参考 `src/api/ai-platform/stream.ts`）。移动产物校验用 `python3 mobile/verify_builds.py`。
 - 可选容器：`docker compose -f docker-compose.dev.yaml up --build`（镜像只装依赖，源码挂载，宿主 127.0.0.1:5173）。
 - `clean` 会整个删掉 `node_modules`，`clean:cache` 只删缓存；重装代价大，非必要不跑。
 - 这是 1.5G 含 node_modules 的仓：约定验证靠读源码，不要为验证约定去跑 install / build / dev server。
@@ -70,20 +70,22 @@ Vite 的 mode 名不能取 `local`（会抛错），所以本地脚本写 `--mod
 - `scripts/build-ai-studio.mjs` → `public/yuxi-studio/`（gitignore）。默认取兄弟仓 `../yudao-yuxi-agent-python/frontend`，在那个检出里 `corepack pnpm install --frozen-lockfile` + `vite build --mode yudao`；可用 `YUXI_FRONTEND_DIR` 改位置，或 `YUXI_STUDIO_ASSETS_DIR` 直接给预构建目录（会校验 `studio-manifest.json` 的每条引用）。`src/views/ai-platform/studio/index.vue` 以 `/yuxi-studio/` 为 base 挂载。
 - `integrations/ragflow-editor/ensure.mjs` → `public/ragflow-editor/`（gitignore，含 `RAGFlow-LICENSE.txt` 与 `build.json` 指纹）。它钉死 RAGFlow 提交 `db1cd5929a7885a3074547791f5ecc4d2f891739`（v1.0.0 的 `web` 目录），缺产物时在 `.cache/ragflow-editor/<rev>` shallow clone infiniflow/ragflow 并在该 checkout 里 `npm ci`，再调 `build.mjs`；可用位置参数或 `RAGFLOW_WEB` 指向已有检出，`RAGFLOW_ROOT` 覆盖 `@parent` 别名。`build.mjs` 会断言该 checkout 的 `package.json` version 必须是 `1.0.0`。消费方是 `src/views/ragflow/studio/OfficialEditor.vue` 的 `BASE_URL + 'ragflow-editor/editor.js'` 动态 import。
 - 这两条链路都依赖仓外检出与外部 registry，且没有本仓的依赖锁：`mobile/sources.json` 至少给 uni-app 上游记了 revision，ragflow-editor 的 sha 只写死在 `ensure.mjs` 常量里、`build.json` 只在本地生成。改这两处等于改构建期供应链，要说明来源与验证方式。
-- `build:local/dev/test/stage` 会先跑 build-ai-studio 但不跑 ragflow ensure，也不做类型检查；只有 `build:prod` 依次执行 `ts:check` → build-ai-studio → ragflow ensure → vite build。本地调 ragflow 画布页面前需手动 `corepack pnpm build:ragflow-editor`，否则 `editor.js` 404。
+- `build:local/dev/test/stage` 会先跑 build-ai-studio 但不跑 ragflow ensure，也不做类型检查；`build:prod` 依次执行 `ts:check` → build-ai-studio（`--require-clean`）→ vite build，不再拉取 RAGFlow。需要旧 RAGFlow 画布的部署改用 `build:prod:legacy`；本地调 ragflow 画布页面前需手动 `corepack pnpm build:ragflow-editor`，否则 `editor.js` 404。
+- build-ai-studio 会核对 Yuxi 检出与 `../yudao-yuxi-cloud/integration/workspace/repositories.json`（或 `YUXI_EXPECTED_REVISION`）一致，并写 `public/yuxi-studio/build.json`（revision + `BRIDGE_VERSION`）；宿主页 `src/views/ai-platform/studio/index.vue` 的 `BRIDGE_VERSION` 必须与之相同。本地调试未锁定版本时设 `YUXI_ALLOW_UNLOCKED=1`；`build:prod` 带 `--require-clean`，会忽略该变量。
 
 ## fork 边界
 
 - 自有代码集中在 `src/api/ai-platform/`、`src/views/ai-platform/`、`src/api/mobile-app/`、`src/views/mobile-app/`、`mobile/`、`tests/`、`scripts/`，加 `.env.prod`、`package.json`、README。新业务页一律放 `ai-platform` 这类自有域目录下。
 - 上游目录（`src/views/{system,infra,bpm,crm,erp,mall,mes,wms,iot,im,mp,oa,pay,pms,fms,hrm,ai1,report}` 及其 api、`src/components`、`src/layout`、`src/config`、`build/`）默认不改；必须改时保持可合并的最小 diff——参考既有提交只做类型导入补齐和单点行为修正，不顺手重排格式、不重命名。
 - 同一能力上游有实现时优先复用（例如 `ai1` 是上游 AI 模块的改名），别在自有目录里再抄一份。
-- 已有两处上游文件被自有逻辑接入，改它们要先确认这条链路：`src/store/modules/user.ts`（登录后调 `currentMenus` 做菜单投影）、`src/layout/components/TenantVisit/index.vue`（切租户后按可见 AI 菜单决定是否 reload）。
+- 上游是 `https://github.com/yudaocode/yudao-ui-admin-vue3.git` 的 `master`；新检出先 `git remote add upstream ...` 再 `git fetch upstream master`。2026-12-18 实测 `git merge-base HEAD upstream/master` 为 `09932226b`（当时即上游最新）。上游文件改动范围用 `git diff --stat upstream/master -- src/views/ai1` 等命令核对。
+- 已被自有逻辑接入的上游文件，改它们要先确认这条链路：`src/store/modules/user.ts`（登录后调 `currentMenus` 做菜单投影）、`src/layout/components/TenantVisit/index.vue`（切租户后按可见 AI 菜单决定是否 reload）、`src/store/modules/permission.ts` 与 `src/utils/routerHelper.ts`（旧 AI 菜单树过滤）、`src/router/modules/remaining.ts`（`/m/workbench`、`/m/agent` 静态路由）。自有页面不得反向依赖 `src/views/ai1`，上游文件也不得 import 自有目录。
 
 ## ragflow 前端的现状
 
-- `src/views/ragflow/`、`src/api/ragflow/` 与 `integrations/ragflow-editor/` 是本仓已跟踪的可选历史集成，不是另一个工程；当前生产构建仍执行其 editor ensure 步骤。
-- 后端 `ragflow-server` 不在 `../yudao-yuxi-cloud` 根 pom 的 `<modules>` 里，构建入口是后端仓内的 `mvn -f yudao-module-ragflow/pom.xml package`，不能用根聚合构建的 `-pl` 选择未登记模块。没有独立服务或未开启网关旧 AI 路由时，相关页面拿不到接口，这是部署边界。
-- 本仓没有 CI（无任何 tracked 流水线），改动 `package.json` 构建链路后至少本地跑一次 `corepack pnpm build:prod` 或说明没跑；`build:local/dev/test/stage` 不覆盖 ragflow ensure，不能拿来替代。
+- `src/views/ragflow/`、`src/api/ragflow/` 与 `integrations/ragflow-editor/` 是本仓已跟踪的可选历史集成，不是另一个工程；默认 `build:prod` 不再执行其 editor ensure，只有 `build:prod:legacy` 执行。
+- 后端 `ragflow-server` 只登记在 `../yudao-yuxi-cloud` 根 pom 的 `legacy-ai` profile 里：用 `mvn -Plegacy-ai -pl yudao-module-ragflow -am package` 构建，默认聚合构建不包含它。没有独立服务或未开启网关旧 AI 路由时，相关页面拿不到接口，这是部署边界。
+- CI 见 `.github/workflows/ci.yml`（lint、ts:check、test），不覆盖构建；改动 `package.json` 构建链路后至少本地跑一次 `corepack pnpm build:prod`（旧 RAGFlow 画布用 `build:prod:legacy`）或说明没跑。
 
 ## 证据规则
 

@@ -11,6 +11,20 @@ export interface Tool {
   name: string
   status: string
   result: Record<string, string>
+  /** 工具调用之前最近一条消息的编号；实时新出现的工具为 null，归到当前最后一条消息下。 */
+  after?: string | null
+}
+
+/** 按消息分组工具卡：显式关联优先，未关联的挂到最后一条消息，没有消息时归入 null 组。 */
+export function toolsByMessage(messages: ChatMessage[], tools: Tool[]) {
+  const groups = new Map<string | null, Tool[]>()
+  const known = new Set(messages.map((m) => m.id))
+  const fallback = messages.at(-1)?.id ?? null
+  for (const tool of tools) {
+    const key = tool.after && known.has(tool.after) ? tool.after : fallback
+    groups.set(key, [...(groups.get(key) || []), tool])
+  }
+  return groups
 }
 export interface ReviewCall {
   id: string

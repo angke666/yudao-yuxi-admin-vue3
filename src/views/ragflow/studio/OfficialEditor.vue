@@ -210,6 +210,7 @@ onBeforeUnmount(() => {
   height: calc(100dvh - 100px);
   min-height: 360px;
 }
+
 .official-workspace header {
   display: flex;
   justify-content: space-between;
@@ -217,24 +218,28 @@ onBeforeUnmount(() => {
   gap: 16px;
   padding: 4px 4px 12px;
 }
+
 .official-workspace header span {
   margin-left: 12px;
-  color: var(--el-text-color-secondary);
   font-size: 13px;
+  color: var(--el-text-color-secondary);
 }
+
 .official-surface {
-  flex: 1;
   min-height: 300px;
+  overflow: hidden;
   border: 1px solid var(--el-border-color);
   border-radius: 6px;
-  overflow: hidden;
+  flex: 1;
 }
+
 .execute {
   margin: 12px 0;
 }
+
 .result {
-  white-space: pre-wrap;
   max-height: 50vh;
   overflow: auto;
+  white-space: pre-wrap;
 }
 </style>

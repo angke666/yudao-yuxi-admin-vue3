@@ -199,12 +199,15 @@ onMounted(load)
   gap: 16px;
   flex-wrap: wrap;
 }
+
 .toolbar h2 {
   margin-right: auto;
 }
+
 .el-form {
   max-width: 760px;
 }
+
 .shortcut {
   display: grid;
   grid-template-columns: 1fr 1fr auto auto;

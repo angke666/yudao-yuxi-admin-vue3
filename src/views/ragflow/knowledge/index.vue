@@ -177,26 +177,30 @@ onBeforeUnmount(() => {
 </script>
 <style scoped>
 .hit {
-  margin-top: 14px;
   padding: 12px;
+  margin-top: 14px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 6px;
 }
+
 .hit p {
-  white-space: pre-wrap;
-  line-height: 1.6;
   font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
 }
+
 .file-toolbar,
 .actions {
   display: flex;
   align-items: center;
   gap: 12px;
 }
+
 .file-toolbar {
   justify-content: space-between;
   margin-bottom: 18px;
 }
+
 .pages {
   justify-content: flex-end;
   margin-top: 16px;

@@ -2,6 +2,15 @@ import { fetchEventSource } from '@microsoft/fetch-event-source'
 import request from '@/config/axios'
 import { config } from '@/config/axios/config'
 import { formatToken, getAccessToken, getTenantId } from '@/utils/auth'
+import { authorizedEventSource } from '../stream'
+
+const transport = {
+  open: fetchEventSource,
+  headers: () => ({
+    Authorization: formatToken(getAccessToken()),
+    'tenant-id': String(getTenantId())
+  })
+}
 
 export type Kind = 'writing' | 'translation' | 'mindmap'
 export interface CreationRequest {
@@ -46,14 +55,10 @@ export async function watchWork(
   onResult: (work: Work) => void
 ) {
   let received = false
-  await fetchEventSource(config.base_url + base + '/works/' + id + '/events', {
+  await authorizedEventSource(transport, {
+    url: config.base_url + base + '/works/' + id + '/events',
     signal,
-    openWhenHidden: true,
-    headers: {
-      Authorization: formatToken(getAccessToken()),
-      'tenant-id': String(getTenantId()),
-      Accept: 'text/event-stream'
-    },
+    refresh: () => getWork(id),
     async onopen(response) {
       if (!response.ok || !response.headers.get('content-type')?.startsWith('text/event-stream')) {
         throw new Error('无法读取作品进度')
@@ -71,9 +76,6 @@ export async function watchWork(
     },
     onclose() {
       if (!received && !signal.aborted) throw new Error('连接中断，可重新读取作品')
-    },
-    onerror(error) {
-      throw error
     }
   })
 }

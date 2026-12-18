@@ -50,78 +50,92 @@ const summary = computed(() => {
 <style scoped>
 .rf-node {
   --node-color: #396fbc;
+
   width: 182px;
+  color: var(--el-text-color-primary);
+  background: var(--el-bg-color);
   border: 1px solid var(--el-border-color);
   border-radius: 9px;
-  background: var(--el-bg-color);
   box-shadow: 0 3px 9px #182b4510;
-  color: var(--el-text-color-primary);
 }
+
 .rf-node.selected {
   border-color: var(--node-color);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--node-color) 18%, transparent);
 }
+
 .kind-Begin {
   --node-color: #167867;
 }
+
 .kind-Agent {
   --node-color: #4e66bd;
 }
+
 .kind-Message {
   --node-color: #7955a5;
 }
+
 .kind-Switch {
   --node-color: #af731f;
 }
+
 .kind-Invoke {
   --node-color: #177295;
 }
+
 .node-heading {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 12px 13px 9px;
 }
+
 .node-icon {
   display: grid;
-  place-items: center;
   width: 32px;
   height: 32px;
-  flex: none;
-  border-radius: 7px;
   color: var(--node-color);
   background: color-mix(in srgb, var(--node-color) 11%, var(--el-bg-color));
+  border-radius: 7px;
+  place-items: center;
+  flex: none;
 }
+
 small,
 strong {
   display: block;
 }
+
 small {
   font-size: 10px;
   color: var(--el-text-color-secondary);
 }
+
 strong {
-  font-size: 14px;
   max-width: 116px;
   overflow: hidden;
-  white-space: nowrap;
+  font-size: 14px;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
 p {
-  margin: 0;
-  border-top: 1px solid var(--el-border-color-lighter);
+  max-width: 100%;
   padding: 8px 12px;
+  margin: 0;
+  overflow: hidden;
   font-size: 11px;
   color: var(--el-text-color-secondary);
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
+
 :deep(.vue-flow__handle) {
-  background: var(--el-bg-color);
-  border: 1.5px solid var(--node-color);
   width: 9px;
   height: 9px;
+  background: var(--el-bg-color);
+  border: 1.5px solid var(--node-color);
 }
 </style>

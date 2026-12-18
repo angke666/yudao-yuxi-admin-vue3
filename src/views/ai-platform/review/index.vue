@@ -1,6 +1,5 @@
 <template>
-  <ContentWrap>
-    <h2>合同审核</h2>
+  <ContentWrap title="合同审核">
     <el-alert v-if="entryError" type="error" :closable="false" :title="entryError" />
     <el-form label-position="top" @submit.prevent="start">
       <el-form-item label="合同编号"
@@ -16,13 +15,24 @@
     </el-form>
     <el-form-item label="我的审核记录">
       <el-select :model-value="work?.id" placeholder="选择历史记录" @change="select">
-        <el-option v-for="id in history" :key="id" :value="id" :label="id" />
+        <el-option
+          v-for="item in history"
+          :key="item.id"
+          :value="item.id"
+          :label="item.subject + ' · ' + states[item.state] + ' · ' + formatDate(item.createdAt)"
+        />
       </el-select>
     </el-form-item>
     <section v-if="work" aria-live="polite">
       <h3>{{ work.subject }} · {{ states[work.state] }}</h3>
       <p>应用版本 {{ work.release.version }}</p>
       <el-button v-if="work.state === 'running'" @click="select(work.id)">重新读取进度</el-button>
+      <el-alert
+        v-if="evidenceInvalid"
+        type="warning"
+        :closable="false"
+        title="证据格式无效，请重新发起审核"
+      />
       <template v-if="facts">
         <h4>合同登记簿</h4><p>{{ facts.contract['当前状态'] }} · {{ facts.contract['流转号'] }}</p>
         <h4>制度依据</h4><p class="policy">{{ facts.policy }}</p
@@ -68,21 +78,32 @@
 import * as api from '@/api/ai-platform/review'
 import { getTenantId } from '@/utils/auth'
 import { useUserStore } from '@/store/modules/user'
+import { formatDate } from '@/utils/formatTime'
 defineOptions({ name: 'ContractReview' })
 const states = { running: '查询中', waiting: '待人工确认', done: '已建工单', failed: '查询未完成' }
 const entryError = ref('')
 const subject = ref('')
-const history = ref<string[]>([])
+const history = ref<api.ReviewSummary[]>([])
 const work = ref<api.Review>()
 const busy = ref(false)
 const loadingUsage = ref(false)
 const usageRows = ref<api.ReviewUsage[]>()
 const message = useMessage()
-const facts = computed(() =>
-  work.value?.evidence && ['waiting', 'done'].includes(work.value.state)
-    ? JSON.parse(work.value.evidence)
-    : null
-)
+// 证据来自引擎工具输出，脏数据不能让整页渲染崩溃。
+const parsedEvidence = computed(() => {
+  if (!work.value?.evidence || !['waiting', 'done'].includes(work.value.state))
+    return { facts: null }
+  try {
+    const facts = JSON.parse(work.value.evidence)
+    return facts && typeof facts === 'object' && facts.contract
+      ? { facts }
+      : { facts: null, invalid: true }
+  } catch {
+    return { facts: null, invalid: true }
+  }
+})
+const facts = computed(() => parsedEvidence.value.facts)
+const evidenceInvalid = computed(() => Boolean(parsedEvidence.value.invalid))
 let timer: ReturnType<typeof setTimeout> | undefined
 let revision = 0
 const storageKey = 'contract-review:intent:' + getTenantId() + ':' + useUserStore().getUser.id
@@ -165,7 +186,7 @@ onMounted(async () => {
   }
   if (history.value.length && !work.value && !busy.value) {
     try {
-      await select(history.value[0])
+      await select(history.value[0].id)
     } catch {
       message.warning('最近一条审核记录暂时无法读取')
     }
@@ -177,17 +198,21 @@ onBeforeUnmount(detach)
 section {
   margin-top: 24px;
 }
+
 .el-form,
 .el-form-item {
   max-width: 640px;
   margin-bottom: 18px;
 }
+
 .review-usage {
   margin-top: 18px;
 }
+
 .policy {
   white-space: pre-wrap;
 }
+
 small {
   display: block;
   margin-bottom: 18px;

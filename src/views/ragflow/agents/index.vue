@@ -59,6 +59,7 @@ onMounted(async () => {
   justify-content: space-between;
   margin-bottom: 14px;
 }
+
 .agent-head .el-input {
   width: 220px;
 }

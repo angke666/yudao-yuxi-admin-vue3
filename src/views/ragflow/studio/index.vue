@@ -414,23 +414,26 @@ onMounted(async () => {
 <style scoped>
 .workspace {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  min-height: 545px;
   height: clamp(545px, 72vh, 840px);
+  min-height: 545px;
+  overflow: hidden;
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
-  overflow: hidden;
+  grid-template-columns: 190px minmax(0, 1fr);
 }
+
 .library {
   padding: 14px 10px;
-  border-right: 1px solid var(--el-border-color);
   overflow: auto;
+  border-right: 1px solid var(--el-border-color);
 }
+
 h2,
 h3,
 p {
   margin: 0;
 }
+
 .shelf-head,
 .bar,
 .buttons,
@@ -439,151 +442,182 @@ p {
   display: flex;
   align-items: center;
 }
+
 .shelf-head,
 .bar,
 .step {
   justify-content: space-between;
 }
+
 .shelf-head {
   margin: 0 2px 14px;
 }
+
 .shelf-head h2,
 .heading h2 {
   font-size: 16px;
   line-height: 1.4;
 }
+
 .shelf-list {
   display: grid;
   gap: 5px;
   margin-top: 12px;
 }
+
 .shelf-list button {
+  padding: 10px;
+  overflow: hidden;
+  color: var(--el-text-color-primary);
+  text-align: left;
+  cursor: pointer;
   background: transparent;
   border: 0;
   border-radius: 6px;
-  cursor: pointer;
-  text-align: left;
-  color: var(--el-text-color-primary);
-  padding: 10px;
-  overflow: hidden;
 }
+
 .shelf-list button.active {
-  background: var(--el-color-primary-light-9);
   color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
 }
+
 .shelf-list strong,
 .shelf-list small {
   display: block;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
 .shelf-list small,
 .heading span {
+  margin-top: 3px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
-  margin-top: 3px;
 }
+
 .editor {
+  display: flex;
   min-width: 0;
   min-height: 0;
-  display: flex;
   flex-direction: column;
 }
+
 .bar {
   padding: 12px 17px;
   gap: 10px;
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
+
 .buttons,
 .palette {
   gap: 6px;
   flex-wrap: wrap;
 }
+
 .buttons .el-button,
 .palette .el-button {
   margin: 0;
 }
+
 .palette {
   padding: 8px 12px;
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
+
 .palette > span {
+  margin-right: 2px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
-  margin-right: 2px;
 }
+
 .canvas-grid {
-  flex: 1;
-  min-height: 0;
   display: grid;
+  min-height: 0;
+  flex: 1;
   grid-template-columns: minmax(0, 1fr) 243px;
 }
+
 .trial {
   margin-top: 23px;
 }
+
 .trial h3 {
-  font-size: 14px;
   margin: 18px 0 8px;
+  font-size: 14px;
 }
+
 .trial-output {
-  white-space: pre-wrap;
-  line-height: 1.7;
   padding: 10px 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
   background: var(--el-fill-color-light);
   border-radius: 5px;
 }
+
 .step {
-  gap: 10px;
-  font-size: 13px;
   padding: 8px 0;
+  font-size: 13px;
   border-bottom: 1px solid var(--el-border-color-lighter);
+  gap: 10px;
 }
-@media (max-width: 1100px) {
+
+@media (width <= 1100px) {
   .workspace {
     grid-template-columns: 145px minmax(0, 1fr);
   }
+
   .canvas-grid {
     grid-template-columns: minmax(0, 1fr) 206px;
   }
+
   .bar {
     align-items: flex-start;
   }
+
   .buttons {
     justify-content: flex-end;
   }
 }
-@media (max-width: 780px) {
+
+@media (width <= 780px) {
   .workspace {
     display: flex;
     flex-direction: column;
     height: auto;
   }
+
   .library {
     max-height: 155px;
     border-right: 0;
     border-bottom: 1px solid var(--el-border-color);
   }
+
   .shelf-list {
     display: flex;
     overflow: auto;
   }
+
   .shelf-list button {
     flex: none;
     max-width: 170px;
   }
+
   .canvas-grid {
     display: flex;
     flex-direction: column;
   }
+
   .canvas-grid :deep(.canvas-shell) {
     height: 420px;
     min-height: 420px;
   }
+
   .canvas-grid :deep(.inspector) {
-    border-left: 0;
     border-top: 1px solid var(--el-border-color);
+    border-left: 0;
   }
+
   .bar {
     flex-wrap: wrap;
   }

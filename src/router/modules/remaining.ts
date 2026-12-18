@@ -38,12 +38,18 @@ const remainingRouter: AppRouteRecordRaw[] = [
     path: '/m/workbench',
     name: 'MobileNativeAiStudio',
     component: () => import('@/views/ai-platform/studio/index.vue'),
-    meta: { title: 'AI 工作台', hidden: true, canTo: true, noCache: true, viewKey:'MobileNativeStudio' }
+    meta: {
+      title: 'AI 工作台',
+      hidden: true,
+      canTo: true,
+      noCache: true,
+      viewKey: 'MobileNativeStudio'
+    }
   },
   {
     path: '/m/agent',
     name: 'MobileEnterpriseAssistant',
-    component: () => import('@/views/ai-platform/assistant/index.vue'),
+    component: () => import('@/views/ai-platform/assistant/mobile.vue'),
     meta: { title: '企业助手', hidden: true, canTo: true, noCache: true }
   },
   {

@@ -1,8 +1,7 @@
 <template>
-  <ContentWrap>
+  <ContentWrap title="创作坊">
     <div class="workshop">
       <section class="form-panel" aria-label="创作表单">
-        <h2>创作坊</h2>
         <el-radio-group v-model="kind" aria-label="创作类型">
           <el-radio-button v-for="k in kinds" :key="k" :value="k">{{ names[k] }}</el-radio-button>
         </el-radio-group>
@@ -56,16 +55,18 @@
           ><el-button text @click="loadList()">刷新列表</el-button></div
         >
         <p v-if="!works.length" class="hint">此类型下还没有作品。</p>
-        <button
+        <el-button
           v-for="item in works"
           :key="item.id"
-          type="button"
           class="history-item"
-          :class="{ selected: item.id === active?.id }"
+          :type="item.id === active?.id ? 'primary' : 'default'"
+          :plain="item.id === active?.id"
+          :text="item.id !== active?.id"
           :title="item.title"
           @click="openWork(item.id)"
-          >{{ item.title }}</button
         >
+          {{ item.title }}
+        </el-button>
         <el-button v-if="nextCursor" text @click="loadList(nextCursor)">加载更多</el-button>
       </section>
       <section class="result-panel" aria-live="polite" aria-label="创作结果">
@@ -97,9 +98,9 @@
             v-if="active.kind === 'mindmap' && active.status === 'completed' && text"
             class="map-preview"
           >
-            <MapPreview :content="text" :plain-labels="true" status="success" />
+            <MindmapPreview :content="text" />
           </div>
-          <pre v-else-if="text" class="result-text">{{ text }}</pre>
+          <MarkdownView v-else-if="text" :content="text" class="result-text" />
           <p v-else class="hint">{{
             finished(active.status) ? '此作品没有可显示的正文。' : '正在等待引擎输出…'
           }}</p>
@@ -115,7 +116,7 @@
 <script setup lang="ts">
 import * as api from '@/api/ai-platform/creation'
 import type { Kind, Work } from '@/api/ai-platform/creation'
-import MapPreview from '@/views/ai1/creation/mindmap/my/components/Right.vue'
+import MindmapPreview from './components/MindmapPreview.vue'
 
 defineOptions({ name: 'YuxiCreationWorkshop' })
 const route = useRoute()
@@ -267,7 +268,12 @@ async function generate() {
 async function cancel() {
   if (!active.value) return
   const id = active.value.id
-  await api.cancelWork(id)
+  try {
+    await api.cancelWork(id)
+  } catch {
+    message.error('停止请求未确认，请重新读取作品状态')
+    return
+  }
   if (active.value?.id === id) void openWork(id)
 }
 async function archive() {
@@ -278,7 +284,12 @@ async function archive() {
   } catch {
     return
   }
-  await api.archiveWork(id)
+  try {
+    await api.archiveWork(id)
+  } catch {
+    message.error('归档未完成，请稍后重试')
+    return
+  }
   if (active.value?.id === id) {
     detach()
     active.value = undefined
@@ -346,21 +357,21 @@ onBeforeUnmount(() => {
   gap: 28px;
   min-height: 62vh;
 }
+
 .form-panel {
   min-width: 0;
 }
+
 .form-panel form {
   margin-top: 16px;
 }
-h2 {
-  font-size: 20px;
-  margin: 0 0 16px;
-}
+
 h3 {
-  font-size: 16px;
   margin: 0;
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
+
 .section-heading,
 .actions {
   display: flex;
@@ -369,51 +380,50 @@ h3 {
   justify-content: space-between;
   margin: 15px 0;
 }
+
 .actions {
   justify-content: flex-start;
   flex-wrap: wrap;
 }
+
 .history-item {
-  display: block;
-  text-align: left;
+  display: flex;
+  justify-content: flex-start;
   width: 100%;
-  border: 0;
-  background: none;
-  color: inherit;
-  padding: 8px;
-  cursor: pointer;
-  overflow-wrap: anywhere;
+  margin: 2px 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.history-item.selected {
-  color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
-}
+
 .result-panel {
   min-width: 0;
-  border-left: 1px solid var(--el-border-color-lighter);
   padding-left: 24px;
+  border-left: 1px solid var(--el-border-color-lighter);
 }
+
 .result-text {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: inherit;
   line-height: 1.75;
 }
+
 .map-preview {
   height: clamp(360px, 54vh, 720px);
 }
+
 .hint {
-  color: var(--el-text-color-secondary);
   font-size: 13px;
+  color: var(--el-text-color-secondary);
 }
-@media (max-width: 720px) {
+
+@media (width <= 720px) {
   .workshop {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
+
   .result-panel {
-    border: 0;
     padding-left: 0;
+    border: 0;
   }
 }
 </style>

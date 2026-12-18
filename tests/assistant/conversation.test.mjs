@@ -64,3 +64,24 @@ test('all calls need an explicit permitted decision, in waitpoint order', () => 
     { callId: 'b', decision: 'approve' }
   ])
 })
+
+test('tool cards attach to the linked message, live tools to the latest message', async () => {
+  const { toolsByMessage } = await import('../../src/api/ai-platform/assistant/conversation.ts')
+  const messages = [
+    { id: 'q1', role: 'user', text: '查工单' },
+    { id: 'r1', role: 'assistant', text: '已查到' },
+    { id: 'q2', role: 'user', text: '再查' }
+  ]
+  const groups = toolsByMessage(messages, [
+    { id: 'a', name: 'lookup', status: 'completed', result: {}, after: 'q1' },
+    { id: 'b', name: 'lookup', status: 'in_progress', result: {}, after: null },
+    { id: 'c', name: 'lookup', status: 'completed', result: {}, after: 'gone' }
+  ])
+  assert.deepEqual(groups.get('q1').map((t) => t.id), ['a'])
+  assert.deepEqual(groups.get('q2').map((t) => t.id), ['b', 'c'])
+  assert.equal(groups.get(null), undefined)
+  assert.deepEqual(
+    toolsByMessage([], [{ id: 'x', name: 't', status: 'completed', result: {} }]).get(null).map((t) => t.id),
+    ['x']
+  )
+})

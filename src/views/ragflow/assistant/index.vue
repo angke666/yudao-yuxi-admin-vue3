@@ -206,43 +206,49 @@ onBeforeUnmount(() => {
 <style scoped>
 .assistant-layout {
   display: grid;
-  grid-template-columns: minmax(150px, 22%) minmax(0, 1fr);
-  min-height: 480px;
   height: min(70vh, 780px);
+  min-height: 480px;
+  grid-template-columns: minmax(150px, 22%) minmax(0, 1fr);
 }
+
 .session-nav {
-  border-right: 1px solid var(--el-border-color-lighter);
   padding-right: 18px;
   overflow: auto;
+  border-right: 1px solid var(--el-border-color-lighter);
 }
+
 .sessions {
   display: grid;
   gap: 4px;
   margin-top: 14px;
 }
+
 .sessions button {
-  text-align: left;
-  background: transparent;
-  border: 0;
   padding: 10px;
-  border-radius: 5px;
-  color: var(--el-text-color-regular);
-  cursor: pointer;
   overflow: hidden;
+  color: var(--el-text-color-regular);
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
 }
+
 .sessions button.current,
 .sessions button:hover {
   color: var(--el-color-primary);
   background: var(--el-color-primary-light-9);
 }
+
 .conversation {
   display: grid;
   grid-template-rows: auto 1fr auto;
   min-height: 0;
   padding-left: 20px;
 }
+
 header {
   display: flex;
   align-items: center;
@@ -251,59 +257,71 @@ header {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
+
 header strong {
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
 header .el-select {
   width: 170px;
   flex: none;
 }
+
 .thread {
-  overflow: auto;
   padding: 14px 6px;
+  overflow: auto;
 }
+
 article {
   padding-bottom: 22px;
 }
+
 .question {
   width: fit-content;
   max-width: 90%;
-  margin: 0 0 16px auto;
   padding: 9px 14px;
+  margin: 0 0 16px auto;
+  white-space: pre-wrap;
   background: var(--el-color-primary-light-9);
   border-radius: 8px;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
 .answer {
-  white-space: pre-wrap;
   line-height: 1.8;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
 .sources {
   margin-top: 10px;
   font-size: 13px;
   color: var(--el-text-color-regular);
 }
+
 .sources summary {
-  cursor: pointer;
   color: var(--el-color-primary);
+  cursor: pointer;
 }
+
 .sources section {
   padding: 8px 12px;
-  border-left: 2px solid var(--el-border-color);
   margin-top: 8px;
+  border-left: 2px solid var(--el-border-color);
 }
+
 .sources p {
   margin: 3px 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
 .export-action {
   margin-top: 8px;
 }
+
 .composer {
   display: flex;
   align-items: flex-end;
@@ -311,12 +329,14 @@ article {
   padding-top: 10px;
   border-top: 1px solid var(--el-border-color-lighter);
 }
-@media (max-width: 720px) {
+
+@media (width <= 720px) {
   .assistant-layout {
     display: flex;
     flex-direction: column;
     height: 75vh;
   }
+
   .session-nav {
     display: flex;
     gap: 8px;
@@ -324,16 +344,19 @@ article {
     border: 0;
     flex: none;
   }
+
   .sessions {
     display: flex;
-    margin: 0;
     min-width: 0;
+    margin: 0;
     overflow: auto;
   }
+
   .sessions button {
     max-width: 150px;
     flex: none;
   }
+
   .conversation {
     flex: 1;
     padding: 8px 0 0;

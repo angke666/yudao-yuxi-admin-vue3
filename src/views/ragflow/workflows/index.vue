@@ -114,9 +114,9 @@ onMounted(refresh)
 <style scoped>
 .answer {
   max-height: 300px;
+  margin: 0;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  margin: 0;
 }
 </style>
